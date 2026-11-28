@@ -1,0 +1,302 @@
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const D = window.VaultData;
+  const cached = D.read("snapshot.v1", null);
+  let snapshot = D.validate(cached) && cached.asOf > window.VAULT_SNAPSHOT.asOf ? cached : window.VAULT_SNAPSHOT;
+  let vaults = snapshot.vaults;
+  const storedList = D.read("watchlist", []);
+  const saved = new Set(Array.isArray(storedList) ? storedList.filter(D.validId) : []);
+  const pages = ["overview","compare","watchlist"];
+  const state = {view:"overview", period:"month", spot:0, page:1, sort:"tvl", query:"", pair:[]};
+  const pageSize = 6;
+  const icons = {
+    overview:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
+    compare:'<path d="M4 20h16M6 16V9m6 7V4m6 12v-5"/>',
+    bookmark:'<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>',
+    network:'<path d="M2 14c3.5 0 5.1-9 9.2-9 1.8 0 2.5.8 3.3 3.2.7 1.8 1.3 2.2 2.1 2.2 1.7 0 2.3-3.2 4.2-3.2 1.1 0 1.7.9 1.7 2.3 0 4.6-2.6 9.4-5.5 9.4-2.4 0-3.2-3.6-5.3-3.6-2.1 0-3.3 4.1-6.3 4.1-2.4 0-4-1.6-4-3.6 0-.8.1-1.2.6-1.8Z"/>',
+    refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 8.5a7 7 0 0 1 11.6-3L20 9m-1.5 6.5a7 7 0 0 1-11.6 3L4 15"/>',
+    activity:'<path d="M2 13h4l3-8 5 15 3-9 2 2h3"/>',
+    layers:'<path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/>',
+    wallet:'<path d="M20 8V6a2 2 0 0 0-2-2l-13 2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15V8H5"/><path d="M20 12h-5v4h5"/>',
+    target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+    bars:'<path d="M3 20h18M5 16v-5m5 5V6m5 10V9m5 7V4"/>',
+    search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
+    sort:'<path d="M4 6h16M4 12h11M4 18h6"/>',
+    down:'<path d="m7 10 5 5 5-5"/>',
+    focus:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2.5"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    detail:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16m4-10h5m-5 4h3"/>'
+  };
+  function icon(name) {
+    return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="${name==="network"?"currentColor":"none"}" stroke="${name==="network"?"none":"currentColor"}" stroke-linecap="round" stroke-linejoin="round">${icons[name] || ""}</svg>`;
+  }
+  function esc(value) {return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  document.querySelectorAll("i[data-icon]").forEach(el => el.innerHTML = icon(el.dataset.icon));
+  const compactNumber = new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2});
+  const fullMoney = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
+  const dateFmt = new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+  const hourFmt = new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"UTC"});
+  const money = (n,signed=false) => `${n<0?"−":signed&&n>0?"+":""}$${compactNumber.format(Math.abs(n))}`;
+  const percent = n => n===null?"—":`${(n*100).toFixed(1)}%`;
+  const signClass = n => n>0?"positive":n<0?"negative":"";
+  const shortId = id => id.slice(0,6) + "…" + id.slice(-4);
+  const stamp = () => `${dateFmt.format(snapshot.asOf)} · ${hourFmt.format(snapshot.asOf)} UTC`;
+  const periodNames = {day:"1D",week:"7D",month:"30D"};
+  const sum = (rows, fn) => rows.reduce((n,v) => n+fn(v),0);
+  const totalCapital = () => sum(vaults,v=>v.tvl);
+  let noticeTimer;
+  function notify(text) {
+    $("notice").textContent = text;
+    $("notice").classList.add("notice-on");
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(()=>$("notice").classList.remove("notice-on"),4500);
+  }
+  function renderMetrics() {
+    const count = vaults.length, wins = vaults.filter(v=>D.change(v)>0).length;
+    const entries = [
+      ["wallet","Tracked TVL",money(totalCapital()),"Total capital in tracked vaults","#c6f988","#303c29"],
+      ["activity","30D net P&L",money(sum(vaults,v=>D.change(v)),true),"Combined trading profit & loss","#c4a9f2","#363040"],
+      ["layers","Tracked vaults",String(count),"Largest open vaults by TVL","#9bcff1","#273944"],
+      ["target","Profitable vaults",`${wins} <small>/ ${count}</small>`,"Positive P&L over 30 days","#f3bd88","#40352a"]
+    ];
+    $("metrics").innerHTML = entries.map(([i,label,value,foot,accent,tint])=>`<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(i)}</span>${label}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></article>`).join("");
+  }
+  let chartPoints = [], geometry = null;
+  function renderChart() {
+    if (state.view !== "overview") return;
+    $("ranges").innerHTML = Object.entries(periodNames).map(([key,name])=>`<button data-period="${key}" aria-pressed="${state.period===key}">${name}</button>`).join("");
+    chartPoints = D.series(vaults,state.period);
+    const plot = $("plot"), w = plot.clientWidth, h = plot.clientHeight;
+    if (w < 1 || h < 1) return;
+    if (!chartPoints.length) {geometry=null;plot.textContent="No overlapping history for this period.";return;}
+    const values = chartPoints.map(p=>p[1]);
+    const min = Math.min(...values), max = Math.max(...values);
+    const span = max-min || Math.max(1,Math.abs(min)*.02);
+    const power = 10**Math.floor(Math.log10(span/3));
+    const step = [1,2,2.5,5,10].map(x=>x*power).find(x=>x>=span/3) || power*10;
+    const low = Math.floor(min/step)*step, high = Math.max(low+step,Math.ceil(max/step)*step);
+    const x0 = 4, x1 = w-59, y0 = 9, y1 = h-25;
+    const x = i => x0+i/(values.length-1)*(x1-x0);
+    const y = n => y1-(n-low)/(high-low)*(y1-y0);
+    geometry={x,y,x0,x1,y0,y1,w};
+    const path=values.map((n,i)=>`${i?"L":"M"}${x(i).toFixed(2)},${y(n).toFixed(2)}`).join(" ");
+    const rows=[];
+    for(let n=low;n<=high+step*.001;n+=step) rows.push(`<line x1="${x0}" x2="${x1+4}" y1="${y(n)}" y2="${y(n)}" stroke="#383e38" stroke-dasharray="3 5"/><text x="${w-2}" y="${y(n)+4}" text-anchor="end" class="axis">${money(n)}</text>`);
+    const ticks=w<420?4:6;
+    const labels=Array.from({length:ticks},(_,i)=>{
+      const k=Math.round(i*(values.length-1)/(ticks-1));
+      return `<text x="${x(k)}" y="${h-3}" text-anchor="${i===0?"start":i===ticks-1?"end":"middle"}" class="axis">${(state.period==="day"?hourFmt:dateFmt).format(chartPoints[k][0])}</text>`;
+    }).join("");
+    const last=values.length-1;
+    plot.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Total tracked capital, ${periodNames[state.period]}, from ${fullMoney.format(values[0])} to ${fullMoney.format(values[last])}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b9f078" stop-opacity=".22"/><stop offset="100%" stop-color="#b9f078" stop-opacity=".015"/></linearGradient></defs>${rows.join("")}<path d="${path} L${x1},${y1} L${x0},${y1} Z" fill="url(#area)"/><path d="${path}" stroke="#c6f988" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x1}" cy="${y(values[last])}" r="6.5" fill="#c6f988" opacity=".15"/><circle cx="${x1}" cy="${y(values[last])}" r="3.2" fill="#c6f988"/>${labels}<g id="cross"></g></svg><div class="chart-tip" hidden></div>`;
+    plot.dataset.index=String(last);
+  }
+  function inspectChart(index) {
+    if (!geometry || !chartPoints.length) return;
+    const {x,y,y0,y1,w} = geometry;
+    const [t,n]=chartPoints[index], plot=$("plot"), tip=plot.querySelector(".chart-tip");
+    plot.dataset.index=String(index);
+    $("cross").innerHTML=`<line x1="${x(index)}" x2="${x(index)}" y1="${y0}" y2="${y1}" stroke="#97a98a" stroke-dasharray="3 3"/><circle cx="${x(index)}" cy="${y(n)}" r="4" fill="#c6f988" stroke="#1b2519" stroke-width="2"/>`;
+    tip.innerHTML=`<small>${dateFmt.format(t)} · ${hourFmt.format(t)} UTC</small>${fullMoney.format(n)}`;
+    tip.hidden=false;
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(index)+10))+"px";
+    tip.style.top=Math.min(y1-40,Math.max(0,y(n)-48))+"px";
+  }
+  function resetCross() {if ($("cross")) {$("cross").replaceChildren();$("plot").querySelector(".chart-tip").hidden=true;}}
+  $("plot").addEventListener("pointermove",e=>{
+    if(!geometry)return;
+    const {x0,x1}=geometry;
+    const fraction=(e.clientX-$("plot").getBoundingClientRect().left-x0)/(x1-x0);
+    inspectChart(Math.round(Math.max(0,Math.min(1,fraction))*(chartPoints.length-1)));
+  });
+  $("plot").addEventListener("pointerleave",resetCross);
+  $("plot").addEventListener("blur",resetCross);
+  $("plot").addEventListener("keydown",e=>{
+    if (!geometry || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    inspectChart(Math.max(0,Math.min(chartPoints.length-1,Number($("plot").dataset.index)+(e.key==="ArrowRight"?1:-1))));
+  });
+  $("ranges").addEventListener("click",e=>{
+    const button=e.target.closest("[data-period]");if(!button)return;
+    state.period=button.dataset.period;renderChart();$("ranges").querySelector(`[data-period="${state.period}"]`).focus({preventScroll:true});
+  });
+  function terrain() {
+    const canvas=$("terrain"), bounds=canvas.getBoundingClientRect();
+    if(!bounds.width || !bounds.height) return;
+    const scale=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.round(bounds.width*scale);canvas.height=Math.round(bounds.height*scale);
+    const ctx=canvas.getContext("2d");
+    if(!ctx)return;
+    ctx.scale(scale,scale);
+    const w=bounds.width,h=bounds.height;
+    // A wireframe terrain gives each featured vault a distinct contour.
+    const phase=state.spot*.57;
+    const point=(x,z)=>{
+      const peaks = 1.0*Math.exp(-((x-.3)**2/.23+(z+.02)**2/.32))+
+        .58*Math.exp(-((x+.61)**2/.15+(z+.36)**2/.24))+
+        .32*Math.exp(-((x-.88)**2/.09+(z-.5)**2/.2));
+      const wave=.08*Math.cos(8*x+4*z+phase)+.04*Math.sin(13*x-3*z+phase);
+      return [(x*.66+z*.37+.59)*w,(.75+z*.49+x*.07-(peaks+wave)*.56)*h];
+    };
+    const n=47,m=33;
+    for(let j=0;j<=m;j++){
+      const z=-1+j*2/m;
+      ctx.beginPath();
+      for(let i=0;i<=n;i++){const p=point(-1.4+i*2.8/n,z);if(i===0)ctx.moveTo(...p);else ctx.lineTo(...p);}
+      ctx.lineWidth=j%5===0?1.05:.7;ctx.strokeStyle=`rgba(173,221,122,${.20+(j/m)*.33})`;ctx.stroke();
+    }
+    for(let i=0;i<=n;i++){
+      const x=-1.4+i*2.8/n;ctx.beginPath();
+      for(let j=0;j<=m;j++){const p=point(x,-1+j*2/m);if(j===0)ctx.moveTo(...p);else ctx.lineTo(...p);}
+      ctx.lineWidth=.65;ctx.strokeStyle="rgba(175,220,128,.33)";ctx.stroke();
+    }
+  }
+  function renderSpot() {
+    const candidates=vaults.slice(0,3), selected=candidates[state.spot] || candidates[0];
+    $("spot-pages").innerHTML=candidates.map((v,i)=>`<button class="spot-dot" data-spot="${i}" aria-label="Feature ${esc(v.name)}" aria-pressed="${v.id===selected.id}"></button>`).join("");
+    $("spot-content").innerHTML=`<div class="spot-index">#${String(state.spot+1).padStart(2,"0")} BY TRACKED TVL</div><h2>${esc(selected.name)}</h2><div class="spot-stats"><div><span>Vault TVL</span><strong>${money(selected.tvl)}</strong></div><div><span>Capital share</span><strong>${percent(selected.tvl/totalCapital())}</strong></div></div><div class="spot-bottom"><button class="spot-action" data-detail="${selected.id}">${icon("detail")}View vault</button><small>${shortId(selected.id)}</small></div>`;
+    terrain();
+  }
+  $("spot-pages").addEventListener("click",e=>{
+    const b=e.target.closest("[data-spot]");if(!b)return;
+    state.spot=Number(b.dataset.spot);renderSpot();$("spot-pages").querySelector(`[data-spot="${state.spot}"]`).focus({preventScroll:true});
+  });
+  const colors=[["#c6f988","#334227"],["#a5b4fa","#30374f"],["#cfb3f2","#3f334b"],["#f7bc8a","#47392c"],["#89cfdd","#293e45"]];
+  function avatar(v) {
+    const index=vaults.indexOf(v),[accent,tint]=colors[index%colors.length];
+    const patterns=[
+      '<path d="m3 7 5 9 7-13m-3 11 2 3 7-13" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/>',
+      '<path d="m3 15 4-7 4 6 4-10 5 11-5-3-4 7-5-6z" fill="currentColor"/>',
+      '<path d="m11 2 8 9-8 9-8-9z M11 6l-4 5 4 5 4-5z" fill="currentColor" fill-rule="evenodd"/>',
+      '<path d="M4 17V9l4-4v12zm6 0V7l4-4v14zm6 0v-5l4-4v9z" fill="currentColor"/>',
+      '<circle cx="10" cy="10" r="6" stroke="currentColor" fill="none" stroke-width="2"/><path d="m3 18 15-15" stroke="currentColor" stroke-width="2"/>'
+    ];
+    return `<span class="avatar" aria-hidden="true" style="--accent:${accent};--tint:${tint}"><svg viewBox="0 0 22 22">${patterns[index%patterns.length]}</svg></span>`;
+  }
+  function spark(v) {
+    const values=v.history.month.map(p=>p[2]), min=Math.min(...values),span=Math.max(...values)-min||1;
+    const coords=values.map((n,i)=>`${2+i/Math.max(1,values.length-1)*72},${21-(n-min)/span*18}`).join(" ");
+    return `<svg class="spark ${signClass(D.change(v))}" viewBox="0 0 76 24" aria-label="Monthly profit and loss trend"><polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  function renderTable() {
+    const watch=state.view==="watchlist", listed=vaults.filter(v=>!watch || saved.has(v.id));
+    const query=state.query.trim().toLowerCase();
+    const rows=listed.filter(v=>v.name.toLowerCase().includes(query)||v.id.includes(query));
+    if(state.sort==="name") rows.sort((a,b)=>a.name.localeCompare(b.name));
+    else if(state.sort==="pnl")rows.sort((a,b)=>D.change(b)-D.change(a));
+    else if(state.sort==="apr")rows.sort((a,b)=>(b.apr??-Infinity)-(a.apr??-Infinity));
+    else rows.sort((a,b)=>b.tvl-a.tvl);
+    const max=Math.max(1,Math.ceil(rows.length/pageSize));
+    state.page=Math.min(state.page,max);
+    const offset=(state.page-1)*pageSize, visible=rows.slice(offset,offset+pageSize);
+    $("directory-title").textContent=watch?"Saved vaults":"Vault explorer";
+    $("table-count").textContent=String(listed.length);
+    $("vault-rows").innerHTML=visible.map(v=>{
+      const active=saved.has(v.id), pnl=D.change(v);
+      return `<tr><td class="rank">${String(vaults.indexOf(v)+1).padStart(2,"0")}</td><td><button class="row-name" data-detail="${v.id}">${avatar(v)}<span><strong>${esc(v.name)}</strong><small>${shortId(v.id)}</small></span></button></td><td class="number">${money(v.tvl)}</td><td class="number ${signClass(pnl)}">${money(pnl,true)}</td><td class="number ${signClass(v.apr)}">${percent(v.apr)}</td><td class="spark-cell">${spark(v)}</td><td class="save-cell"><button class="icon-btn ${active?"saved":""}" data-save="${v.id}" aria-pressed="${active}" aria-label="${active?"Remove":"Save"} ${esc(v.name)} ${active?"from":"to"} watchlist">${icon("bookmark")}</button></td></tr>`;
+    }).join("");
+    $("empty").hidden=rows.length>0;
+    $("empty").textContent=query?"No vaults match your search.":watch?"Save a vault in the explorer to see it here.":"No vaults available.";
+    $("page-info").textContent=rows.length?`Showing ${offset+1}–${offset+visible.length} of ${rows.length} vaults`:"0 vaults";
+    $("pagination").innerHTML=max>1?Array.from({length:max},(_,i)=>`<button class="page-btn" data-page="${i+1}" aria-label="Page ${i+1}" ${state.page===i+1?'aria-current="page"':""}>${i+1}</button>`).join(""):"";
+    $("nav-count").textContent=String(vaults.filter(v=>saved.has(v.id)).length)||"";
+    if ($("nav-count").textContent==="0") $("nav-count").textContent="";
+  }
+  function renderCompare() {
+    const defaults=vaults.slice(0,2).map(v=>v.id);
+    const pair=state.pair.map(id=>vaults.find(v=>v.id===id)?.id);
+    state.pair=[pair[0]||defaults[0],pair[1]||defaults[1]];
+    if(state.pair[0]===state.pair[1]) state.pair[1]=vaults.find(v=>v.id!==state.pair[0])?.id;
+    const [a,b]=state.pair.map(id=>vaults.find(v=>v.id===id));
+    if(!a||!b){$("comparison").textContent="Two vaults are needed for comparison.";return;}
+    const picks=[a,b].map((v,i)=>`<label class="pick">Vault ${i+1}<select data-pick="${i}">${vaults.map(x=>`<option value="${x.id}" ${x.id===v.id?"selected":""} ${x.id===state.pair[1-i]?"disabled":""}>${esc(x.name)}</option>`).join("")}</select>${icon("down")}</label>`).join("");
+    const metrics=[
+      ["Total value locked",v=>fullMoney.format(v.tvl)],
+      ["Share of tracked capital",v=>percent(v.tvl/totalCapital())],
+      ["24H P&L",v=>money(D.change(v,"day"),true)],
+      ["7D P&L",v=>money(D.change(v,"week"),true)],
+      ["30D P&L",v=>money(D.change(v),true)],
+      ["Reported APR",v=>percent(v.apr)],
+      ["30D P&L trend",v=>spark(v)]
+    ];
+    $("comparison").innerHTML=`<section class="panel compare-panel"><div class="panel-title">${icon("compare")}<h2>Side-by-side comparison</h2></div><div class="compare-picks">${picks}</div><table class="compare-table"><thead><tr><th>Metric</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${metrics.map(([label,fn])=>`<tr><td>${label}</td><td>${fn(a)}</td><td>${fn(b)}</td></tr>`).join("")}</tbody></table><p class="compare-caption">P&L measures each entire vault in US dollars. Vault size affects the dollar gain or loss.</p></section>`;
+  }
+  function showModal(type,body) {
+    $("dialog-type").textContent=type;$("dialog-body").innerHTML=body;
+    if(!$("dialog").open) $("dialog").showModal();
+  }
+  let dialogVault=null;
+  function details(id) {
+    const v=vaults.find(row=>row.id===id);if(!v)return;
+    dialogVault=id;
+    const pnl=D.change(v), active=saved.has(id);
+    const fields=[["Total value locked",money(v.tvl)],["30D net P&L",money(pnl,true)],["Reported APR",percent(v.apr)],["Capital share",percent(v.tvl/totalCapital())]];
+    showModal("VAULT PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare vault</button><a href="https://app.hyperliquid.xyz/vaults/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
+  }
+  function methodology() {
+    dialogVault=null;
+    showModal("DATA SOURCE",`<h2>About these figures</h2><p>Vaultscope tracks the ${vaults.length} largest open Hyperliquid vaults by total value locked (TVL). Child vaults are excluded to avoid counting their parent’s capital twice.</p><p>The chart adds up the current group’s historical account values at common UTC times. Deposits, withdrawals and trading gains all affect TVL. P&L comes from each vault’s trading history. APR is the annualized rate reported by Hyperliquid.</p><p>This snapshot was retrieved on ${esc(new Date(snapshot.asOf).toUTCString())}. Refresh data requests a new snapshot directly from Hyperliquid. Your watchlist and last successful refresh are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Vault statistics feed</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
+  }
+  function toggleSaved(id) {
+    const wasSaved=saved.has(id);
+    if(wasSaved)saved.delete(id);else saved.add(id);
+    const persisted=D.write("watchlist",[...saved]);
+    renderTable();
+    if($("dialog").open && dialogVault===id) {details(id);$("dialog-body").querySelector("[data-save]")?.focus();}
+    else $("vault-rows").querySelector(`[data-save="${id}"]`)?.focus({preventScroll:true});
+    notify(persisted ? wasSaved?"Removed from watchlist":"Saved to watchlist":"Watchlist updated for this tab. Browser storage is unavailable.");
+  }
+  function render() {
+    const pageInfo={
+      overview:["Market overview","Capital flows and performance across Hyperliquid’s largest vaults."],
+      compare:["Compare vaults","Inspect capital, trading results and annualized rates side by side."],
+      watchlist:["Watchlist","Your saved vaults, stored in this browser."]
+    };
+    const [title,intro]=pageInfo[state.view];
+    document.title=`${title} · Vaultscope`;
+    $("page-title").textContent=title;$("page-intro").textContent=intro;
+    $("snapshot-time").textContent="Snapshot "+stamp();
+    $("overview").hidden=state.view!=="overview";$("comparison").hidden=state.view!=="compare";$("directory").hidden=state.view==="compare";
+    document.querySelectorAll("nav a").forEach(a=>{const on=a.dataset.nav===state.view;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+    if(state.view==="overview"){renderMetrics();renderChart();renderSpot();}
+    if(state.view==="compare")renderCompare();
+    renderTable();
+  }
+  function route() {
+    const name=location.hash.slice(1);
+    if(name==="content")return;
+    state.view=pages.includes(name)?name:"overview";
+    state.page=1;state.query="";$("search").value="";
+    render();
+  }
+  window.addEventListener("hashchange",()=>{route();if(location.hash!=="#content")window.scrollTo(0,0);});
+  document.addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.detail)details(b.dataset.detail);
+    if(b.dataset.save)toggleSaved(b.dataset.save);
+    if(b.dataset.compare){state.pair=[b.dataset.compare,vaults.find(v=>v.id!==b.dataset.compare)?.id];$("dialog").close();location.hash="compare";}
+    if(b.dataset.page){state.page=Number(b.dataset.page);renderTable();$("pagination").querySelector(`[data-page="${state.page}"]`)?.focus({preventScroll:true});}
+  });
+  $("search").addEventListener("input",e=>{state.query=e.target.value;state.page=1;renderTable();});
+  $("sort").addEventListener("change",e=>{state.sort=e.target.value;state.page=1;renderTable();});
+  $("comparison").addEventListener("change",e=>{if(e.target.matches("[data-pick]")){const i=Number(e.target.dataset.pick);state.pair[i]=e.target.value;renderCompare();$("comparison").querySelector(`[data-pick="${i}"]`).focus();}});
+  $("method").onclick=methodology;$("source-button").onclick=methodology;
+  $("close").onclick=()=>$("dialog").close();
+  $("dialog").addEventListener("click",e=>{if(e.target===$("dialog")){const r=$("dialog").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$("dialog").close();}});
+  $("dialog").addEventListener("close",()=>{dialogVault=null;});
+  $("refresh").addEventListener("click",async()=>{
+    const button=$("refresh"),label=button.querySelector("span");
+    if(button.disabled)return;
+    button.disabled=true;label.textContent="Refreshing…";
+    try{
+      const next=await D.refresh((done,total)=>{if(button.disabled)label.textContent=`Loading ${done}/${total}`;});
+      snapshot=next;vaults=next.vaults;state.spot=0;
+      const stored=D.write("snapshot.v1",next);render();notify(stored?"Vault data refreshed":"Data refreshed for this tab. Browser storage is unavailable.");
+    }catch{notify("Refresh unavailable. Showing the last complete snapshot.");}
+    finally{button.disabled=false;label.textContent="Refresh data";}
+  });
+  new ResizeObserver(()=>{if(state.view==="overview"){renderChart();terrain();}}).observe($("plot"));
+  route();
+})();

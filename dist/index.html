@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101211">
+  <meta name="description" content="Explore Hyperliquid vault capital, compare historical performance, and keep a private watchlist in your browser.">
+  <title>Vaultscope · Vault analytics</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="snapshot.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar"><div class="bar-inner">
+    <a class="brand" href="#overview" aria-label="Vaultscope overview"><img src="mark.svg" width="36" height="36" alt="">Vaultscope</a>
+    <nav aria-label="Workspace">
+      <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
+      <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
+      <a href="#watchlist" data-nav="watchlist"><i data-icon="bookmark"></i>Watchlist<span id="nav-count"></span></a>
+    </nav>
+    <button class="network" id="source-button" title="View data source"><i data-icon="network"></i>Hyperliquid<span class="network-dot"></span></button>
+  </div></header>
+  <main id="content" tabindex="-1">
+    <div class="page-head">
+      <div><div class="eyebrow"><span class="signal-bars"></span> VAULT ANALYTICS</div><h1 id="page-title">Market overview</h1><p id="page-intro">Capital flows and performance across Hyperliquid’s largest vaults.</p></div>
+      <div class="refresh-group"><span id="snapshot-time"></span><button id="refresh" class="outline"><i data-icon="refresh"></i><span>Refresh data</span></button></div>
+    </div>
+    <section id="overview" aria-label="Market overview">
+      <div id="metrics" class="metrics"></div>
+      <div class="visual-grid">
+        <section class="panel history">
+          <div class="panel-top"><div class="panel-title"><i data-icon="activity"></i><h2>Capital history</h2></div><div id="ranges" class="segments" aria-label="Chart time range"></div></div>
+          <div class="chart-key"><b></b> Tracked vault TVL <span>USD</span></div>
+          <div class="plot" id="plot" tabindex="0" role="group" aria-label="Capital history chart. Use left and right arrow keys to inspect values."></div>
+        </section>
+        <section class="spotlight panel" aria-label="Vault spotlight">
+          <canvas id="terrain" aria-hidden="true"></canvas>
+          <div class="spot-head"><span><i data-icon="focus"></i> VAULT SPOTLIGHT</span><div id="spot-pages"></div></div>
+          <div class="spot-content" id="spot-content"></div>
+        </section>
+      </div>
+    </section>
+    <section id="comparison" hidden></section>
+    <section id="directory" class="panel directory">
+      <div class="directory-top"><div class="panel-title"><i data-icon="layers"></i><h2 id="directory-title">Vault explorer</h2><span id="table-count" class="count"></span></div>
+        <div class="table-actions"><label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search vaults" aria-label="Search vaults"></label>
+          <label class="sort"><i data-icon="sort"></i><select id="sort" aria-label="Sort vaults"><option value="tvl">TVL</option><option value="pnl">30D P&amp;L</option><option value="apr">APR</option><option value="name">Name</option></select><i data-icon="down"></i></label>
+        </div>
+      </div>
+      <div class="table-scroll"><table><thead><tr><th class="rank-col">#</th><th>Vault name</th><th class="number">TVL</th><th class="number">30D P&amp;L</th><th class="number">APR</th><th class="trend-col">30D trend</th><th class="save-col"><span class="sr">Watchlist</span></th></tr></thead><tbody id="vault-rows"></tbody></table></div>
+      <div id="empty" class="empty" hidden></div><div class="table-foot"><span id="page-info"></span><div id="pagination"></div></div>
+    </section>
+    <footer><span>Vaultscope <b>/</b> Hyperliquid analytics</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
+    <noscript>This dashboard needs JavaScript to display the bundled vault data.</noscript>
+  </main>
+  <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+</body>
+</html>
