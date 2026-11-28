@@ -79,6 +79,13 @@
       <div class="refresh-group"><span id="snapshot-time"></span><button id="refresh" class="outline"><i data-icon="refresh"></i><span>Refresh data</span></button></div>
     </div>
     <section id="overview" aria-label="Trader discovery">
+      <section class="overview-group" aria-labelledby="account-heading">
+        <div class="overview-heading"><h2 id="account-heading">Your perpetuals account</h2><span id="account-source"></span></div>
+        <div class="metrics" id="account-metrics"></div>
+        <details class="account-positions panel"><summary>Open positions</summary><div id="account-positions"></div></details>
+        <div class="wallet-gas" id="wallet-gas" aria-label="Connected wallet gas balances"></div>
+      </section>
+      <div class="overview-heading"><h2>Featured portfolios</h2><span id="portfolio-source"></span></div>
       <div id="metrics" class="metrics"></div>
       <div class="visual-grid">
         <section class="panel history">
@@ -87,11 +94,15 @@
           <div class="plot" id="plot" tabindex="0" role="group" aria-label="Account value history chart. Use left and right arrow keys to inspect values."></div>
         </section>
         <section class="spotlight panel" aria-label="Featured trader">
-          <canvas id="terrain" aria-hidden="true"></canvas>
+          <canvas id="featured-trend" aria-hidden="true"></canvas>
           <div class="spot-head"><span><i data-icon="focus"></i> FEATURED TRADER</span><div id="spot-pages"></div></div>
           <div class="spot-content" id="spot-content"></div>
         </section>
       </div>
+      <section class="overview-group" aria-labelledby="overview-markets-heading">
+        <div class="overview-heading"><h2 id="overview-markets-heading">Perpetual markets</h2><span id="overview-market-source"></span><a class="inline-link" href="#markets">All markets</a></div>
+        <div class="metrics" id="overview-market-metrics"></div>
+      </section>
     </section>
     <section id="comparison" hidden></section>
     <section id="tokenized-view" class="panel streaming-panel" aria-label="Trader-linked contracts" hidden>
@@ -111,12 +122,14 @@
     <section id="markets-view" class="panel streaming-panel" aria-label="Perpetual markets" hidden>
       <div class="directory-top"><div class="panel-title"><i data-icon="bars"></i><h2>Perpetual markets</h2></div><label class="search"><i data-icon="search"></i><input id="market-filter" type="search" placeholder="Filter markets" aria-label="Filter markets"></label></div>
       <p id="markets-meta" class="feed-meta"></p>
+      <div class="metrics market-summary" id="markets-metrics"></div>
       <div class="table-scroll"><table><thead><tr><th>Asset</th><th>Mark price</th><th>24h change</th><th>24h volume</th><th>Open interest</th><th>Funding / hour</th></tr></thead><tbody id="market-rows"></tbody></table></div>
       <div class="table-foot"><span id="market-count"></span><button class="outline" type="button" id="market-more" hidden>Show more</button></div>
     </section>
     <section id="chain-view" class="panel streaming-panel" aria-label="HyperEVM blocks" hidden>
       <div class="directory-top"><div class="panel-title"><i data-icon="activity"></i><h2>Recent blocks</h2></div><span class="chain-name">HyperEVM mainnet</span></div>
       <p class="feed-meta" id="chain-meta"></p>
+      <div class="metrics market-summary" id="chain-metrics"></div>
       <div class="table-scroll"><table><thead><tr><th>Block</th><th>Time (UTC)</th><th>Transactions</th><th>Gas used</th><th>Base fee</th></tr></thead><tbody id="block-rows"></tbody></table></div>
     </section>
     <section id="vault-view" hidden>

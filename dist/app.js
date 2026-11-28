@@ -52,7 +52,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   const money = (n,signed=false) => `${n<0?"−":signed&&n>0?"+":""}$${compactNumber.format(Math.abs(n))}`;
   const signClass = n => n>0?"positive":n<0?"negative":"";
   const shortId = id => id.slice(0,6) + "…" + id.slice(-4);
-  const stamp = () => `${dateFmt.format(snapshot.asOf)} · ${hourFmt.format(snapshot.asOf)} UTC`;
+
   const periodNames = {day:"1D",week:"7D",month:"30D"};
   const sum = (rows, fn) => rows.reduce((n,v) => n+fn(v),0);
   const featured = () => [...snapshot.traders].sort((a,b) => b.volume-a.volume).slice(0,3);
@@ -63,15 +63,66 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(()=>$("notice").classList.remove("notice-on"),4500);
   }
+  const feed=window.PairformFeed;
+  const formatTime=t=>new Date(t).toLocaleString("en-GB",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC"})+" UTC";
+  const observed=t=>t.history.month.at(-1)[0];
+  const optionalMoney=(v,signed=false)=>Number.isFinite(v)?money(v,signed):"—";
+  let portfolioStatus="Saved portfolios", errorsById=new Set();
+  function cards(id,entries) {
+    const colors=[["var(--chart-line)","#452f25"],["var(--text)","#393c35"],["var(--muted)","#323b35"],["var(--mint)","#2c3f35"]];
+    $(id).innerHTML=entries.map(([glyph,label,value,note],index)=>{
+      const [accent,tint]=colors[index%colors.length];
+      return `<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(glyph)}</span>${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-foot">${esc(note)}</div></article>`;
+    }).join("");
+  }
   function renderMetrics() {
-    const cohort = snapshot.traders;
-    const entries = [
-      ["wallet","Account equity",money(sum(cohort,t=>t.equity)),"Across the featured wallets","var(--chart-line)","#452f25"],
-      ["activity","30D trading P&L",money(sum(cohort,t=>D.change(t)),true),"Combined portfolio profit and loss","var(--text)","#393c35"],
-      ["layers","30D volume",money(sum(cohort,t=>t.volume)),"Reported trading activity","var(--muted)","#323b35"],
-      ["target","Profitable wallets",cohort.filter(t=>D.change(t)>0).length+" <small>/ "+cohort.length+"</small>","Positive P&L over 30 days","var(--mint)","#2c3f35"]
+    const cohort=snapshot.traders, count=cohort.length;
+    $("portfolio-source").textContent="Hyperliquid mainnet · "+count+" public wallets";
+    cards("metrics",[
+      ["wallet","Combined equity",money(sum(cohort,t=>t.equity)),"Combined value of "+count+" featured wallets"],
+      ["activity","30D trading P&L",money(sum(cohort,t=>D.change(t)),true),"Change in reported cumulative P&L"],
+      ["layers","30D volume",money(sum(cohort,t=>t.volume)),"Total reported portfolio volume"],
+      ["target","Profitable wallets",cohort.filter(t=>D.change(t)>0).length+" / "+count,"Positive trading P&L over 30 days"]
+    ]);
+  }
+  function renderAccount() {
+    const a=feed.account,account=window.PairformWallet.account;
+    if(!account || state.view!=="overview")return;
+    const at=a?.time || feed.status.accountTime;
+    $("account-source").textContent=shortId(account)+" · Mainnet perpetuals · "+feed.status.account+(at?" · "+formatTime(at):"");
+    cards("account-metrics",[
+      ["wallet","Account equity",optionalMoney(a?.equity),"Default perpetuals account"],
+      ["layers","Withdrawable",optionalMoney(a?.withdrawable),"Available to withdraw"],
+      ["bars","Open positions",a?String(a.positions.length):"—","Gross exposure "+optionalMoney(a?.exposure)],
+      ["activity","Unrealized P&L",optionalMoney(a?.pnl,true),"Margin used "+optionalMoney(a?.margin)]
+    ]);
+    const host=$("account-positions");
+    if(!a || !a.positions.length){
+      host.textContent=a?"This wallet has no open positions on the default perpetuals exchange.":feed.status.account==="Unavailable"?"Account data unavailable. Retrying automatically.":"Reading this wallet’s positions…";
+      return;
+    }
+    const body=a.positions.map(p=>`<tr><td>${esc(p.symbol)}</td><td>${p.size>0?"Long":"Short"}</td><td>${Math.abs(p.size).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>${optionalMoney(p.value)}</td><td class="${signClass(p.pnl)}">${optionalMoney(p.pnl,true)}</td></tr>`).join("");
+    host.innerHTML='<div class="table-scroll"><table><thead><tr><th>Market</th><th>Side</th><th>Size</th><th>Position value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+  }
+  function renderGas(){
+    if(state.view!=="overview")return;
+    $("wallet-gas").innerHTML=[["mainnetHype","Mainnet HYPE"],["testnetHype","Testnet HYPE"]].map(([key,label])=>{
+      const at=feed.status[key+"Time"];
+      return `<div><span>${label}</span><strong>${esc(feed.balances[key] ?? "—")}</strong><small>${esc(feed.status[key]+(at?" · "+hourFmt.format(at)+" UTC":""))}</small></div>`;
+    }).join("");
+  }
+  function renderMarketCards(){
+    if(state.view!=="overview" && state.view!=="markets")return;
+    const rows=feed.markets,totals=feed.marketTotals(rows);
+    const coverage=n=>rows.length?n+" of "+rows.length+" priced markets":"Waiting for market quotes";
+    const entries=[
+      ["bars","24h perp volume",optionalMoney(totals.volume.value),coverage(totals.volume.count)],
+      ["layers","Open interest",optionalMoney(totals.interest.value),coverage(totals.interest.count)],
+      ["activity","Advancing markets",totals.movers?totals.gainers+" / "+totals.movers:"—","Mark price above the prior day"],
+      ["target","Volume leader",totals.leader?.symbol || "—",totals.leader?optionalMoney(totals.leader.volume)+" traded in 24h":"Waiting for market quotes"]
     ];
-    $("metrics").innerHTML = entries.map(([i,label,value,foot,accent,tint])=>`<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(i)}</span>${label}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></article>`).join("");
+    cards(state.view==="markets"?"markets-metrics":"overview-market-metrics",entries);
+    $("overview-market-source").textContent="Hyperliquid mainnet · "+feed.status.market+(feed.status.marketTime?" · "+formatTime(feed.status.marketTime):"");
   }
   let chartPoints = [], geometry = null;
   function renderChart() {
@@ -90,7 +141,8 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     const step = [1,2,2.5,5,10].map(x=>x*power).find(x=>x>=span/3) || power*10;
     const low = Math.floor(min/step)*step, high = Math.max(low+step,Math.ceil(max/step)*step);
     const x0 = 4, x1 = w-59, y0 = 9, y1 = h-25;
-    const x = i => x0+i/Math.max(1,values.length-1)*(x1-x0);
+    const start=chartPoints[0][0],duration=chartPoints.at(-1)[0]-start;
+    const x=i=>duration?x0+(chartPoints[i][0]-start)/duration*(x1-x0):x1;
     const y = n => y1-(n-low)/(high-low)*(y1-y0);
     geometry={x,y,x0,x1,y0,y1,w};
     const path=values.map((n,i)=>`${i?"L":"M"}${x(i).toFixed(2)},${y(n).toFixed(2)}`).join(" ");
@@ -121,7 +173,9 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     if(!geometry)return;
     const {x0,x1}=geometry;
     const fraction=(e.clientX-$("plot").getBoundingClientRect().left-x0)/(x1-x0);
-    inspectChart(Math.round(Math.max(0,Math.min(1,fraction))*(chartPoints.length-1)));
+    const time=chartPoints[0][0]+fraction*(chartPoints.at(-1)[0]-chartPoints[0][0]);
+    let nearest=0;for(let i=1;i<chartPoints.length;i++)if(Math.abs(chartPoints[i][0]-time)<Math.abs(chartPoints[nearest][0]-time))nearest=i;
+    inspectChart(nearest);
   });
   $("plot").addEventListener("pointerleave",resetCross);
   $("plot").addEventListener("blur",resetCross);
@@ -134,42 +188,29 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     const button=e.target.closest("[data-period]");if(!button)return;
     state.period=button.dataset.period;renderChart();$("ranges").querySelector(`[data-period="${state.period}"]`).focus({preventScroll:true});
   });
-  function terrain() {
-    const canvas=$("terrain"), bounds=canvas.getBoundingClientRect();
-    if(!bounds.width || !bounds.height) return;
-    const scale=Math.min(devicePixelRatio||1,2);
-    canvas.width=Math.round(bounds.width*scale);canvas.height=Math.round(bounds.height*scale);
-    const ctx=canvas.getContext("2d");
-    if(!ctx)return;
+  function featuredTrend(){
+    const canvas=$("featured-trend"),bounds=canvas.getBoundingClientRect();
+    if(!bounds.width || !bounds.height)return;
+    const points=featured()[state.spot]?.history.month;
+    if(!points?.length)return;
+    const scale=Math.min(devicePixelRatio||1,2),w=bounds.width,h=bounds.height;
+    canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+    const ctx=canvas.getContext("2d");if(!ctx)return;
     ctx.scale(scale,scale);
-    const w=bounds.width,h=bounds.height;
-    // A wireframe terrain gives each featured trader a distinct contour.
-    const phase=state.spot*.57;
-    const point=(x,z)=>{
-      const peaks = 1.0*Math.exp(-((x-.3)**2/.23+(z+.02)**2/.32))+
-        .58*Math.exp(-((x+.61)**2/.15+(z+.36)**2/.24))+
-        .32*Math.exp(-((x-.88)**2/.09+(z-.5)**2/.2));
-      const wave=.08*Math.cos(8*x+4*z+phase)+.04*Math.sin(13*x-3*z+phase);
-      return [(x*.66+z*.37+.59)*w,(.75+z*.49+x*.07-(peaks+wave)*.56)*h];
-    };
-    const n=47,m=33;
-    for(let j=0;j<=m;j++){
-      const z=-1+j*2/m;
-      ctx.beginPath();
-      for(let i=0;i<=n;i++){const p=point(-1.4+i*2.8/n,z);if(i===0)ctx.moveTo(...p);else ctx.lineTo(...p);}
-      ctx.lineWidth=j%5===0?1.05:.7;ctx.strokeStyle=`rgba(255,115,72,${.20+(j/m)*.33})`;ctx.stroke();
-    }
-    for(let i=0;i<=n;i++){
-      const x=-1.4+i*2.8/n;ctx.beginPath();
-      for(let j=0;j<=m;j++){const p=point(x,-1+j*2/m);if(j===0)ctx.moveTo(...p);else ctx.lineTo(...p);}
-      ctx.lineWidth=.65;ctx.strokeStyle="rgba(255,159,119,.33)";ctx.stroke();
-    }
+    const values=points.map(p=>p[2]),low=Math.min(...values),span=Math.max(...values)-low;
+    const elapsed=points.at(-1)[0]-points[0][0] || 1;
+    const xy=([time,,pnl])=>[(time-points[0][0])/elapsed*w,span?h*.83-(pnl-low)/span*h*.48:h*.55];
+    ctx.beginPath();points.forEach((p,i)=>{const [x,y]=xy(p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
+    ctx.lineWidth=1.8;ctx.strokeStyle="#ff986e";ctx.stroke();
+    ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
+    const fill=ctx.createLinearGradient(0,0,0,h);fill.addColorStop(0,"rgba(252,101,58,.24)");fill.addColorStop(1,"rgba(252,101,58,0)");
+    ctx.fillStyle=fill;ctx.fill();
   }
   function renderSpot() {
     const candidates=featured(), selected=candidates[state.spot] || candidates[0];
     $("spot-pages").innerHTML=candidates.map((v,i)=>`<button class="spot-dot" data-spot="${i}" aria-label="Feature ${esc(v.name)}" aria-pressed="${v.id===selected.id}"></button>`).join("");
-    $("spot-content").innerHTML=`<div class="spot-index">#${String(state.spot+1).padStart(2,"0")} BY 30D VOLUME</div><h2>${esc(selected.name)}</h2><div class="spot-stats"><div><span>Account equity</span><strong>${money(selected.equity)}</strong></div><div><span>30D P&amp;L</span><strong>${money(D.change(selected),true)}</strong></div></div><div class="spot-bottom"><button class="spot-action" data-detail="${selected.id}">${icon("detail")}View trader</button><small>${shortId(selected.id)}</small></div>`;
-    terrain();
+    $("spot-content").innerHTML=`<div class="spot-index">#${String(state.spot+1).padStart(2,"0")} BY 30D VOLUME · 30D P&amp;L TREND</div><h2>${esc(selected.name)}</h2><div class="spot-stats"><div><span>Account equity</span><strong>${money(selected.equity)}</strong></div><div><span>30D P&amp;L</span><strong>${money(D.change(selected),true)}</strong></div></div><div class="spot-bottom"><button class="spot-action" data-detail="${selected.id}">${icon("detail")}View trader</button><small>${shortId(selected.id)}</small></div>`;
+    featuredTrend();
   }
   $("spot-pages").addEventListener("click",e=>{
     const b=e.target.closest("[data-spot]");if(!b)return;
@@ -189,7 +230,8 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   }
   function spark(v) {
     const values=v.history.month.map(p=>p[2]), min=Math.min(...values),span=Math.max(...values)-min||1;
-    const coords=values.map((n,i)=>`${2+i/Math.max(1,values.length-1)*72},${21-(n-min)/span*18}`).join(" ");
+    const points=v.history.month,elapsed=points.at(-1)[0]-points[0][0] || 1;
+    const coords=values.map((n,i)=>`${2+(points[i][0]-points[0][0])/elapsed*72},${21-(n-min)/span*18}`).join(" ");
     return `<svg class="spark ${signClass(D.change(v))}" viewBox="0 0 76 24" aria-label="Monthly profit and loss trend"><polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
   function renderTable() {
@@ -210,7 +252,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     $("trader-rows").innerHTML=visible.map(v=>{
       if (v.missing) return `<tr><td class="rank">–</td><td><button class="row-name" data-lookup="${v.id}">${shortId(v.id)}</button></td><td colspan="4">Open this saved address to load its trader profile.</td><td class="save-cell"><button class="icon-btn saved" data-save="${v.id}" aria-label="Remove ${v.id} from watchlist">${icon("bookmark")}</button></td></tr>`;
       const active=saved.has(v.id), pnl=D.change(v);
-      return `<tr><td class="rank">${String(offset+visible.indexOf(v)+1).padStart(2,"0")}</td><td><button class="row-name" data-detail="${v.id}">${avatar(v)}<span><strong>${esc(v.name)}</strong><small>${shortId(v.id)}</small></span></button></td><td class="number">${money(v.equity)}</td><td class="number ${signClass(pnl)}">${money(pnl,true)}</td><td class="number">${money(v.volume)}</td><td class="spark-cell">${spark(v)}</td><td class="save-cell"><button class="icon-btn ${active?"saved":""}" data-save="${v.id}" aria-pressed="${active}" aria-label="${active?"Remove":"Save"} ${esc(v.name)} ${active?"from":"to"} watchlist">${icon("bookmark")}</button></td></tr>`;
+      return `<tr><td class="rank">${String(offset+visible.indexOf(v)+1).padStart(2,"0")}</td><td><button class="row-name" data-detail="${v.id}">${avatar(v)}<span><strong>${esc(v.name)}</strong><small title="${esc(formatTime(observed(v)))}">${shortId(v.id)}${errorsById.has(v.id)?" · saved":""}</small></span></button></td><td class="number">${money(v.equity)}</td><td class="number ${signClass(pnl)}">${money(pnl,true)}</td><td class="number">${money(v.volume)}</td><td class="spark-cell">${spark(v)}</td><td class="save-cell"><button class="icon-btn ${active?"saved":""}" data-save="${v.id}" aria-pressed="${active}" aria-label="${active?"Remove":"Save"} ${esc(v.name)} ${active?"from":"to"} watchlist">${icon("bookmark")}</button></td></tr>`;
     }).join("");
     $("empty").hidden=rows.length>0;
     $("empty").textContent=query?"No traders match your search.":watch?"Save a trader in the explorer to see it here.":"No traders available.";
@@ -254,18 +296,20 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   }
   async function resolveTrader(address, refresh=false) {
     const id=address.toLowerCase(), known=traders.find(t=>t.id===id);
-    if(known && !refresh)return known;
+    if(known && !refresh && Date.now()-known.asOf<300000)return known;
     const profile=await D.loadTrader(id);
-    extraProfiles.set(id,profile);
+    if(snapshot.traders.some(t=>t.id===id))acceptFeatured(new Map([[id,profile]]));
+    else extraProfiles.set(id,newest(extraProfiles.get(id),profile));
+    errorsById.delete(id);
     traders=directory();
     if(saved.has(id))persistProfiles();
-    renderTable();
+    updateResearchViews();
     return profile;
   }
   async function lookup(address, refresh=false) {
     if(!D.validId(address))return;
     const id=address.toLowerCase();
-    if(!refresh && traders.some(t=>t.id===id)){details(id);return;}
+    if(!refresh && traders.some(t=>t.id===id && Date.now()-t.asOf<300000)){details(id);return;}
     const ticket=++lookupVersion;
     dialogTrader=id;
     showModal("TRADER PROFILE","<h2>Loading trader profile</h2><p>Reading this wallet’s public Hyperliquid portfolio…</p>");
@@ -282,11 +326,11 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     dialogTrader=id;
     const pnl=D.change(v), active=saved.has(id);
     const fields=[["Account equity",money(v.equity)],["24H trading P&L",money(D.change(v,"day"),true)],["30D trading P&L",money(pnl,true)],["30D volume",money(v.volume)]];
-    showModal("TRADER PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><p>Portfolio checked ${esc(new Date(v.asOf).toUTCString())}.</p><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare trader</button><button class="outline" data-reference="${id}">Open testnet vault</button><button class="outline" data-list-tokens="${id}">View reference contracts</button>${extraProfiles.has(id)?`<button class="outline" data-lookup="${id}" data-refresh="true">Refresh profile</button>`:""}<a href="https://app.hyperliquid.xyz/explorer/address/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
+    showModal("TRADER PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><p>Portfolio observation ${esc(formatTime(observed(v)))}. Checked ${esc(formatTime(v.asOf))}.</p><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare trader</button><button class="outline" data-reference="${id}">Open testnet vault</button><button class="outline" data-list-tokens="${id}">View reference contracts</button><button class="outline" data-lookup="${id}" data-refresh="true">Refresh profile</button><a href="https://app.hyperliquid.xyz/explorer/address/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
   }
   function methodology() {
     dialogTrader=null;
-    showModal("DATA SOURCE",`<h2>About these figures</h2><p>The featured list contains ${snapshot.traders.length} public wallets selected from Hyperliquid’s leaderboard by 30-day volume when this directory was created. Refresh updates these same wallets. Search a full address to look up another account.</p><p>The chart shows the featured wallet’s account equity. P&amp;L measures the change in its cumulative trading profit. The figures describe the wallet’s activity. Earlier reference tokens record a wallet as metadata. Testnet vault shares track the separate vault’s own assets and trading results.</p><p>Featured portfolios checked ${esc(new Date(snapshot.asOf).toUTCString())}. Saved profiles and your watchlist are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Hyperliquid leaderboard data</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
+    showModal("DATA SOURCE",`<h2>About these figures</h2><p>The featured list contains ${snapshot.traders.length} public wallets selected from Hyperliquid’s leaderboard by 30-day volume when this directory was created. Open sessions automatically refresh those wallets every five minutes. A failed lookup retains that wallet’s previous observation. Search a full address to look up another account.</p><p>The equity chart and featured P&amp;L trend use the selected wallet’s timestamped portfolio observations. The connected wallet cards use the default mainnet perpetuals account. Market totals cover the markets with available quotes. P&amp;L measures the change in its cumulative trading profit. The figures describe the wallet’s activity. Earlier reference tokens record a wallet as metadata. Testnet vault shares track the separate vault’s own assets and trading results.</p><p>Featured portfolios checked ${esc(new Date(snapshot.asOf).toUTCString())}. Saved profiles and your watchlist are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Hyperliquid leaderboard data</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
   }
   function toggleSaved(id) {
     const wasSaved=saved.has(id);
@@ -299,7 +343,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   }
   function render() {
     const pageInfo={
-      overview:["Trader discovery","Research mainnet wallets here, or open the Terminal to follow an active testnet trader with test USDC."],
+      overview:["Overview","Track featured trader portfolios, your perpetuals account and mainnet market activity."],
       traders:["Trader directory","Compare wallet equity, trading profit and volume. Open a profile to look up the same address on testnet."],
       "vtokens":["Vault tokens","Discover funded vaults, compare their shares and find traders awaiting funding."],
       "reference-contracts":["Reference contracts","Explore earlier fixed-supply tokens by trader."],
@@ -315,7 +359,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",terminal:"HyperEVM testnet","vtokens":"HyperEVM testnet","legacy-studio":"Reference tokens",issuances:"Token studio"})[state.view] || "Wallet research";
     document.title=`${title} · Pairform`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
-    $("snapshot-time").textContent="Featured · "+stamp();
+    portfolioStamp();
     $("overview").hidden=state.view!=="overview";
     $("comparison").hidden=state.view!=="compare";
     $("directory").hidden=!["overview","traders","watchlist"].includes(state.view);
@@ -329,7 +373,9 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     $("tokenized-view").hidden=state.view!=="reference-contracts";
     document.querySelector(".refresh-group").hidden=!["overview","traders","watchlist","compare"].includes(state.view);
     document.querySelectorAll("nav a").forEach(a=>{const on=a.dataset.nav===state.view;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
-    if(state.view==="overview"){renderMetrics();renderChart();renderSpot();}
+    feed.setAccountVisible(state.view==="overview");
+    if(state.view==="overview"){renderMetrics();renderAccount();renderGas();renderChart();renderSpot();}
+    renderMarketCards();
     if(state.view==="compare")renderCompare();
     renderTable();
     workspace.render();
@@ -371,22 +417,76 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   $("close").onclick=()=>$("dialog").close();
   $("dialog").addEventListener("click",e=>{if(e.target===$("dialog")){const r=$("dialog").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$("dialog").close();}});
   $("dialog").addEventListener("close",()=>{dialogTrader=null;});
-  $("refresh").addEventListener("click",async()=>{
+  let batch=null,lastCheck=0;
+  function portfolioStamp(){
+    const asOf=Math.min(...snapshot.traders.map(observed));
+    $("snapshot-time").textContent=portfolioStatus+" · "+formatTime(asOf);
+    $("snapshot-time").title="Oldest featured wallet observation. Most recent portfolio check "+formatTime(snapshot.asOf);
+  }
+  function updateResearchViews(){
+    if($("dashboard").hidden)return;
+    portfolioStamp();
+    renderTable();
+    if(state.view==="overview"){renderMetrics();renderChart();renderSpot();}
+    if(state.view==="compare")renderCompare();
+    if(dialogTrader && $("dialog").open && traders.some(v=>v.id===dialogTrader))details(dialogTrader);
+  }
+  function newest(previous,next){
+    return previous && observed(previous)>observed(next)?previous:next;
+  }
+  function acceptFeatured(rows){
+    const oldId=featured()[state.spot]?.id;
+    const updated=snapshot.traders.map(row=>rows.has(row.id)?newest(row,rows.get(row.id)):row);
+    snapshot={asOf:Math.max(...updated.map(row=>row.asOf)),traders:updated};
+    D.write("traders.snapshot.v1",snapshot);
+    state.spot=Math.max(0,featured().findIndex(row=>row.id===oldId));
+  }
+  async function refreshPortfolios(manual=false){
+    if(batch || document.hidden || $("dashboard").hidden || !manual && Date.now()-lastCheck<300000)return;
+    const job=new AbortController();batch=job;lastCheck=Date.now();
+    const ids=[...new Set([...snapshot.traders.map(row=>row.id),...saved,...extraProfiles.keys()])];
     const button=$("refresh"),label=button.querySelector("span");
-    if(button.disabled)return;
     button.disabled=true;label.textContent="Refreshing…";
+    portfolioStatus="Updating portfolios";portfolioStamp();
     try{
-      const next=await D.refresh(window.TRADER_SNAPSHOT.traders.map(t=>t.id),(done,total)=>{if(button.disabled)label.textContent=`Loading ${done}/${total}`;});
-      snapshot=next;traders=directory();state.spot=0;
-      const stored=D.write("traders.snapshot.v1",next);render();notify(stored?"Trader data refreshed":"Data refreshed for this tab. Browser storage is unavailable.");
-    }catch{notify("Refresh unavailable. Showing the last complete snapshot.");}
-    finally{button.disabled=false;label.textContent="Refresh data";}
+      const {rows,errors}=await D.portfolios(ids,{signal:job.signal,allowInactive:true,onProgress:(n,total)=>{
+        if(batch===job)label.textContent="Updating "+n+"/"+total;
+      }});
+      if(batch!==job || job.signal.aborted)return;
+      errorsById=new Set(errors.keys());
+      const cohort=new Set(snapshot.traders.map(row=>row.id));
+      for(const [id,row] of rows)if(!cohort.has(id))extraProfiles.set(id,newest(extraProfiles.get(id),row));
+      const received=snapshot.traders.filter(row=>rows.has(row.id)).length;
+      if(received)acceptFeatured(rows);
+      traders=directory();persistProfiles();
+      portfolioStatus=received===cohort.size?"Portfolios updated":received?received+"/"+cohort.size+" updated · mixed dates":"Update unavailable · saved data";
+      updateResearchViews();
+      if(manual)notify(errors.size?"Updated "+rows.size+" of "+ids.length+" portfolios. Previous readings are marked.":"Portfolio data refreshed.");
+    }catch{
+      if(batch===job){portfolioStatus="Update unavailable · saved data";portfolioStamp();}
+    }finally{
+      if(batch===job){batch=null;button.disabled=false;label.textContent="Refresh data";}
+    }
+  }
+  function pauseResearch(){
+    if(batch){const old=batch;batch=null;old.abort();lastCheck=0;portfolioStatus="Saved portfolios";}
+    $("refresh").disabled=false;$("refresh").querySelector("span").textContent="Refresh data";
+  }
+  $("refresh").onclick=()=>{feed.refresh();refreshPortfolios(true);};
+  window.addEventListener("pairform:feed",event=>{
+    if($("dashboard").hidden)return;
+    if(event.detail==="account"){renderAccount();renderGas();}
+    if(event.detail==="mainnetHype" || event.detail==="testnetHype")renderGas();
+    if(event.detail==="market")renderMarketCards();
   });
+  window.addEventListener("pairform:close",pauseResearch);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseResearch();else refreshPortfolios();});
+  setInterval(()=>refreshPortfolios(),60000);
   const studio=window.PairformStudio.init({esc,notify,resolveTrader});
   const tokenized=window.PairformTokenized.init(esc);
   const vaultUI=window.PairformVaultUI.init({esc});
-  const workspace=window.PairformWorkspace.init({traders:()=>traders,details,lookup,esc,modal:showModal,pages,studio});
-  new ResizeObserver(()=>{if(state.view==="overview"){renderChart();terrain();}}).observe($("plot"));
-  window.addEventListener("pairform:open",route);
-  route();
+  const workspace=window.PairformWorkspace.init({traders:()=>traders,details,lookup,esc,modal:showModal,pages,studio,cards});
+  new ResizeObserver(()=>{if(state.view==="overview"){renderChart();featuredTrend();}}).observe($("plot"));
+  window.addEventListener("pairform:open",()=>{route();refreshPortfolios();});
+  route();refreshPortfolios();
 }, {once:true});

@@ -150,6 +150,21 @@
 }
 
 #vault-view {display:grid; gap:16px}
+.overview-heading {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px}
+.overview-heading h2 {font-size:1.08rem;letter-spacing:-.02em}
+.overview-heading span,.overview-heading a {font-size:.8rem}
+.overview-heading span {color:var(--muted)}
+.overview-heading a {margin-left:auto;color:var(--accent-text)}
+.overview-group {margin:22px 0}
+.account-positions {margin:12px 0;font-size:.85rem}
+.account-positions summary {padding:12px 16px;cursor:pointer}
+.wallet-gas {display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:10px}
+.wallet-gas div {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;font-size:.82rem}
+.wallet-gas span,.wallet-gas small {color:var(--muted)}
+.wallet-gas strong {font-family:var(--mono);overflow-wrap:anywhere}
+#account-positions {padding:0 16px 14px;color:var(--muted);overflow:hidden}
+.market-summary {padding:0 16px 14px}
+.overview-group .metric-value,.market-summary .metric-value {overflow-wrap:anywhere}
 #vault-token-directory,.vault-sidebar,.vault-main {display:grid;gap:16px;align-content:start;min-width:0}
 .vault-toolbar,.vault-tools,.vault-links {display:flex;align-items:center;gap:10px}
 .vault-toolbar {justify-content:space-between;flex-wrap:wrap}

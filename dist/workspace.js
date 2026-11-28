@@ -1,6 +1,6 @@
 (()=> {
   "use strict";
-  function init({traders,details,lookup,esc,modal,pages,studio}) {
+  function init({traders,details,lookup,esc,modal,pages,studio,cards}) {
     const $=id=>document.getElementById(id),feed=window.PairformFeed;
     const search=$("search-dialog"),menu=$("menu-dialog"),query=$("workspace-query");
     const accountMenu=$("account-menu"),rail=$("rail-nav");
@@ -36,8 +36,10 @@
       $("tape-toggle").textContent=paused?"▶":"Ⅱ";
     }
     $("tape-toggle").onclick=()=>{paused=!paused;motion();};motion();
+    let openQuote="";
     function showMarket(symbol){
       const m=feed.markets.find(r=>r.symbol===symbol);if(!m)return;
+      openQuote=symbol;
       const lines=[["Mark price",price(m.price)],["24h change",pct(m.change)],["24h notional volume",volume(m.volume)],["Open interest",volume(m.oi)],["Hourly funding",m.funding===null?"—":(m.funding*100).toFixed(4)+"%"]];
       modal("PERPETUAL MARKET",`<h2>${esc(m.symbol)} perpetual</h2><p>Hyperliquid · ${esc(feed.status.market)} · Updated ${time(feed.status.marketTime)} UTC</p><div class="detail-stats">${lines.map(([k,v])=>`<div class="detail-stat"><span>${k}</span><strong>${v}</strong></div>`).join("")}</div>`);
     }
@@ -59,6 +61,13 @@
       $("head-block").textContent=block?`${feed.status.chain==="Live"?"":feed.status.chain+" · "}#${block.number.toLocaleString("en-US")}`:"HyperEVM · "+feed.status.chain;
       if($("chain-view").hidden)return;
       $("chain-meta").textContent=`${feed.status.chain} · Latest block sampled every 6 seconds${block?" · Last block "+time(block.time*1000)+" UTC":""}`;
+      const gasShare=block?.gasLimit>0 && Number.isFinite(block.gas)?block.gas/block.gasLimit*100:null;
+      cards("chain-metrics",[
+        ["layers","Latest block",block?block.number.toLocaleString("en-US"):"—","HyperEVM mainnet"],
+        ["activity","Transactions",block?String(block.count):"—","Included in this block"],
+        ["bars","Gas utilization",gasShare===null?"—":gasShare.toFixed(2)+"%","Gas used / block gas limit"],
+        ["target","Base fee",Number.isFinite(block?.baseFee)?(block.baseFee/1e9).toLocaleString("en-US",{maximumFractionDigits:9}):"—","Gwei per unit of gas"]
+      ]);
       $("block-rows").innerHTML=feed.blocks.map(b=>`<tr><td><a target="_blank" rel="noopener noreferrer" class="inline-link" href="https://hyperevmscan.io/block/${b.number}">#${b.number.toLocaleString("en-US")}</a></td><td>${time(b.time*1000)}</td><td>${b.count}</td><td>${b.gas===null?"—":b.gas.toLocaleString("en-US")}</td><td>${b.baseFee===null?"—":(b.baseFee/1e9).toLocaleString("en-US",{maximumFractionDigits:5})+" gwei"}</td></tr>`).join("");
     }
     const pageNames={overview:"Overview",traders:"Trader directory",vtokens:"Vault tokens","reference-contracts":"Reference contracts",markets:"Markets",chain:"Chain activity",compare:"Compare traders",watchlist:"Watchlist",terminal:"Terminal","legacy-studio":"Reference token studio",issuances:"My tokens"};
@@ -93,7 +102,16 @@
       if(e.key==="Escape")accountMenu.open=false;
     });
     for(const dlg of [search,menu])dlg.addEventListener("click",e=>{if(e.target!==dlg)return;const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close();});
-    window.addEventListener("pairform:feed",e=>{if(e.detail==="market"){ticker();markets();}else chain();});
+    $("dialog").addEventListener("close",()=>{openQuote="";});
+    window.addEventListener("pairform:feed",e=>{
+      if(e.detail==="market"){
+        ticker();markets();
+        if(openQuote && $("dialog").open && $("dialog-type").textContent==="PERPETUAL MARKET"){
+          if(feed.markets.some(row=>row.symbol===openQuote))showMarket(openQuote);
+          else modal("PERPETUAL MARKET","<h2>"+esc(openQuote)+" perpetual</h2><p>This market has no current quote.</p>");
+        }
+      }else if(e.detail==="chain")chain();
+    });
     ticker();chain();
     return {render(){markets();chain();if(!$("issuances-view").hidden){studio.history();studio.receipts();}}};
   }

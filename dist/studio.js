@@ -43,6 +43,15 @@
       return result.result;
     } finally { clearTimeout(timer); }
   }
+  async function tokenBalance(chainId,contract,owner,read=rpcRead){
+    if(!isAddress(contract)||!isAddress(owner))throw Error("Invalid token balance address.");
+    const data="0x70a08231"+owner.slice(2).toLowerCase().padStart(64,"0");
+    const result=await read(networkFor(chainId),"eth_call",[{to:contract,data},"latest"]);
+    if(typeof result!=="string" || !/^0x[0-9a-f]{64}$/i.test(result))throw Error("Token balance unavailable.");
+    const n=BigInt(result),unit=10n**18n;
+    const fraction=String(n%unit).padStart(18,"0").replace(/0+$/,"");
+    return (n/unit).toLocaleString("en-US")+(fraction?"."+fraction:"");
+  }
   let contractLoad;
   function loadContract() {
     if(window.PairformContract)return Promise.resolve(window.PairformContract);
@@ -127,6 +136,8 @@
     let mode=testnet, current=null, version=0, signing=false, switching=false;
     let polling=false, receiptOffset=0, timer;
     let importing=null;
+    const holdings=new Map();
+    let balanceBatch=null;
     const short=s=>s.slice(0,8)+"…"+s.slice(-6);
     const prefix=owner=>"pairform.issuance."+owner.toLowerCase()+".";
     function message(value) { $("issue-status").textContent=value; }
@@ -186,6 +197,41 @@
       const url=type==="address"?contractUrl(network.id,id):network.explorer+"/"+type+"/"+id;
       return `<a class="inline-link" target="_blank" rel="noopener noreferrer" href="${url}">${label}</a>`;
     }
+    function balanceCells(){
+      return [...$("issue-history").querySelectorAll("[data-balance-contract]")];
+    }
+    function displayBalances(){
+      for(const cell of balanceCells()){
+        const entry=holdings.get(cell.dataset.balanceChain+cell.dataset.balanceContract);
+        cell.textContent=entry?.value ?? (entry?"Unavailable":"Reading…");
+        if(entry?.failed && entry.value!==undefined)cell.textContent+=" · stale";
+        cell.title=entry?.at?"Balance read "+new Date(entry.at).toUTCString():"";
+      }
+    }
+    async function balances(scheduled=false){
+      const active=()=>!document.hidden && !$("dashboard").hidden && !$("issuances-view").hidden;
+      if(!active() || !wallet.account)return;
+      displayBalances();
+      if(balanceBatch)return;
+      const owner=wallet.account,job={};balanceBatch=job;
+      const pending=new Map();
+      for(const cell of balanceCells()){
+        const {balanceChain:chain,balanceContract:contract}=cell.dataset,key=chain+contract;
+        if(scheduled || Date.now()-(holdings.get(key)?.checked || 0)>=60000)pending.set(key,{chain,contract});
+      }
+      const tasks=[...pending];let i=0;
+      async function worker(){
+        while(i<tasks.length && active() && owner===wallet.account && job===balanceBatch){
+          const [key,{chain,contract}]=tasks[i++];
+          try{
+            const value=await tokenBalance(chain,contract,owner);
+            if(job===balanceBatch)holdings.set(key,{value,at:Date.now(),checked:Date.now()});
+          }catch{if(job===balanceBatch)holdings.set(key,{...holdings.get(key),failed:true,checked:Date.now()});}
+        }
+      }
+      try{await Promise.all(Array.from({length:Math.min(3,tasks.length)},worker));}
+      finally{if(job===balanceBatch){balanceBatch=null;if(active() && owner===wallet.account)displayBalances();}}
+    }
     function history() {
       const rows=wallet.account?entries(wallet.account):[];
       if(!rows.length){
@@ -206,10 +252,12 @@
           ? `<button type="button" class="inline-link history-launch" data-lookup="${row.reference.toLowerCase()}">View trader profile</button>` : "";
         return `<tr><td><strong>${esc(row.name)}</strong><small class="sub-cell">${esc(row.symbol)} · ${esc(new Date(row.time).toLocaleDateString())}</small>${profile} ${importButton}</td>
           <td>${network===mainnet?"Mainnet":"Testnet"}</td><td>${esc(Number(row.supply).toLocaleString("en-US"))}</td>
+          ${row.state==="confirmed" && isAddress(row.contract)?`<td data-balance-chain="${network.id}" data-balance-contract="${row.contract.toLowerCase()}">Reading…</td>`:"<td>—</td>"}
           <td>${row.state==="confirmed"?"Confirmed":row.state==="reverted"?"Reverted":"Pending"}</td><td>${link(network,"tx",row.hash,short(row.hash))}</td>
           <td>${isAddress(row.contract)?link(network,"address",row.contract,short(row.contract)):"—"}</td><td>${action}</td></tr>`;
       }).join("");
-      $("issue-history").innerHTML=`<div class="table-scroll"><table><thead><tr><th>Token</th><th>Network</th><th>Supply</th><th>Status</th><th>Transaction</th><th>Contract</th><th>Launch</th></tr></thead><tbody>${body}</tbody></table></div>`;
+      $("issue-history").innerHTML=`<div class="table-scroll"><table><thead><tr><th>Token</th><th>Network</th><th>Issued supply</th><th>Your balance</th><th>Status</th><th>Transaction</th><th>Contract</th><th>Launch</th></tr></thead><tbody>${body}</tbody></table></div>`;
+      balances();
     }
     async function receipts() {
       clearTimeout(timer);
@@ -357,14 +405,15 @@
         }
       } finally {signing=false;busy();}
     });
-    function resetSession() {importing=null;$("watch-status").textContent="";form.reset();launchForm.reset();setMode(testnet);clearTimeout(timer);history();}
+    function resetSession() {balanceBatch=null;holdings.clear();importing=null;$("watch-status").textContent="";form.reset();launchForm.reset();setMode(testnet);clearTimeout(timer);history();}
     window.addEventListener("pairform:account",resetSession);
     window.addEventListener("pairform:close",resetSession);
     window.addEventListener("pairform:network",()=>{hideReview();if(!switching && !$("studio-view").hidden)message("Network changed. Review the deployment again.");});
     window.addEventListener("storage",e=>{if(e.key?.startsWith("pairform.issuance.")){history();receipts();}});
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden)receipts();});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){receipts();balances();}});
+    setInterval(()=>balances(true),60000);
     setMode(testnet);
     return {history,receipts,setReference(id){if(isAddress(id) && !signing && !switching){$("token-reference").value=id;setMode(testnet);}}};
   }
-  window.PairformStudio={init,validate,validateDraft,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken,loadContract,contractUrl};
+  window.PairformStudio={init,validate,validateDraft,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken,loadContract,contractUrl,tokenBalance};
 })();

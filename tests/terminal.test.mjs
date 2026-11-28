@@ -54,6 +54,49 @@ test("quotes retain universe alignment and missing values, block stats come from
   assert.equal(b.number,42);assert.equal(b.count,1);assert.equal(b.baseFee,null);
 });
 
+test("account metrics retain reported zeroes, signed positions and unknown P&L",()=>{
+  const raw={marginSummary:{accountValue:"0",totalNtlPos:"12",totalMarginUsed:"0"},assetPositions:[],withdrawable:"0",time:42};
+  const empty=feed.parseAccount(raw);
+  assert.equal(empty.equity,0);assert.equal(empty.withdrawable,0);assert.equal(empty.pnl,0);
+  raw.assetPositions=[{position:{coin:"BTC",szi:"-2",positionValue:"12",unrealizedPnl:"-0.25"}},{position:{coin:"ETH",szi:"0"}}];
+  const active=feed.parseAccount(raw);
+  assert.equal(active.positions.length,1);assert.equal(active.positions[0].size,-2);assert.equal(active.pnl,-0.25);
+  delete raw.assetPositions[0].position.unrealizedPnl;delete raw.withdrawable;
+  assert.equal(feed.parseAccount(raw).pnl,null);assert.equal(feed.parseAccount(raw).withdrawable,null);
+  assert.throws(()=>feed.parseAccount({...raw,assetPositions:undefined}));
+  assert.throws(()=>feed.parseAccount({...raw,marginSummary:{accountValue:""}}));
+});
+
+test("market cards aggregate only reported readings and select the highest volume",()=>{
+  const totals=feed.marketTotals([{symbol:"A",volume:0,oi:18,change:1},{symbol:"B",volume:22,oi:null,change:0},{symbol:"C",volume:null,oi:0,change:null}]);
+  assert.deepEqual({...totals.volume},{value:22,count:2});assert.deepEqual({...totals.interest},{value:18,count:2});
+  assert.equal(totals.leader.symbol,"B");assert.equal(totals.gainers,1);assert.equal(totals.movers,2);
+  assert.equal(feed.marketTotals([]).volume.value,null);assert.equal(feed.marketTotals([]).leader,null);
+  const block=feed.parseBlock({result:{hash:blockHash,number:"0x20",timestamp:"0x42",gasUsed:"0x2",gasLimit:"0x4",baseFeePerGas:"0x0",transactions:[]}});
+  assert.equal(block.gas/block.gasLimit,0.5);assert.equal(block.baseFee,0);assert.equal(block.count,0);
+});
+
+test("native HYPE balances retain wei precision and distinguish a failed RPC read from zero",()=>{
+  assert.equal(feed.nativeBalance({result:"0x0"}),"0");
+  assert.equal(feed.nativeBalance({result:"0x1"}),"0.000000000000000001");
+  assert.equal(feed.nativeBalance({result:"0x"+(1000n*10n**18n).toString(16)}),"1,000");
+  assert.throws(()=>feed.nativeBalance({error:{code:-32000}}));
+  assert.throws(()=>feed.nativeBalance({result:"0x"}));
+});
+
+test("confirmed reference-token balances use the deployment chain and preserve 18 decimals",async()=>{
+  for(const chain of ["0x3e6","0x3e7"]){
+    const balance=await studio.tokenBalance(chain,testContract,owner,async(network,method,params)=>{
+      assert.equal(network.id,chain);assert.equal(method,"eth_call");assert.equal(params[1],"latest");
+      assert.equal(params[0].to,testContract);assert.equal(params[0].data,"0x70a08231"+owner.slice(2).padStart(64,"0"));
+      return "0x"+(1001n*10n**18n+3n).toString(16).padStart(64,"0");
+    });
+    assert.equal(balance,"1,001.000000000000000003");
+  }
+  assert.equal(await studio.tokenBalance(undefined,testContract,owner,async()=>"0x"+"0".repeat(64)),"0");
+  await assert.rejects(studio.tokenBalance("0x3e6",testContract,owner,async()=>"0x"),/unavailable/);
+});
+
 test("mainnet promotion recovers all settings from the confirmed test even without browser history",async()=>{
   const proof=await studio.verifiedTest(testHash,owner,encoder,rpcFixture(creation,confirmation));
   assert.deepEqual({...proof.token},{name:"Pairform Δ",symbol:"PAIR",supply:"125000",reference:owner});

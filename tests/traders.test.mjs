@@ -52,6 +52,19 @@ test("refresh only publishes a complete batch and requests each portfolio by can
   fail=true;
   await assert.rejects(api.refresh(addresses), /could not supply/);
 });
+test("a failed portfolio can keep its cached row while other wallets update, including inactive wallets",async()=>{
+  const inactive="0x"+"cd".repeat(20),broken="0x"+"ef".repeat(20);
+  const api=app("data.js",{AbortController,setTimeout,clearTimeout,fetch:async(_,options)=>{
+    const {user}=JSON.parse(options.body);
+    const value=user===inactive?"0":"18";
+    return {ok:user!==broken,json:async()=>portfolio([[1,value],[2,value]],[[1,"0"],[2,"0"]],"0")};
+  }}).TraderData;
+  const result=await api.portfolios([broken,inactive,id],{allowInactive:true});
+  assert.equal(result.rows.size,2);assert.equal(result.rows.get(inactive).equity,0);
+  assert.equal(result.rows.get(id).equity,18);assert.equal(result.errors.has(broken),true);
+  await assert.rejects(api.loadTrader(inactive),/No recent/);
+});
+
 test("new tokens require a trader address while earlier unlinked settings still decode", () => {
   const studio=app("studio.js").PairformStudio;
   const token={name:"Research",symbol:"PAIR",supply:"100",reference:id};

@@ -63,13 +63,17 @@ The connection controls the interface of this static app. The bundled trader dat
 
 ## Data and storage
 
-The directory opens with a dated snapshot of 12 public wallets selected by monthly trading volume from positive-equity accounts on the Hyperliquid leaderboard. **Refresh data** retrieves a fresh portfolio for each featured wallet. The app keeps the previous snapshot if the refresh fails. [Hyperliquid leaderboard data](https://stats-data.hyperliquid.xyz/Mainnet/leaderboard) · [Portfolio API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint)
+Overview reads the connected wallet’s default mainnet perpetuals account every 20 seconds while the page is visible. It shows account equity, withdrawable funds, exposure, margin used and unrealized P&L. Expand **Open positions** to inspect the individual longs and shorts. The account refreshes when the connected address changes. [Hyperliquid perpetuals API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals)
+
+The same wallet’s native HYPE balances appear below its positions. Pairform reads HyperEVM mainnet and testnet independently every minute while Overview is visible.
+
+The featured portfolio cards summarize 12 public wallets originally selected by monthly trading volume from positive-equity accounts on the Hyperliquid leaderboard. The directory opens with its last saved readings and checks each featured and saved portfolio on entry and every five minutes while visible. **Refresh data** starts an immediate check. The timestamp shows the oldest featured observation. When a wallet cannot be refreshed, Pairform keeps its last reading and marks it in the directory. [Hyperliquid leaderboard data](https://stats-data.hyperliquid.xyz/Mainnet/leaderboard) · [Portfolio API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint)
 
 Select a featured wallet to chart its account equity over a day, week or month. The profile and comparison views calculate dollar P&L from the first and last cumulative trading-profit observations for each period. Deposits and withdrawals can change account equity independently of trading P&L.
 
 Paste another wallet’s full address into search to fetch its public profile. Save profiles to the watchlist, compare two traders, or choose **Open testnet vault** from a profile. The snapshot, watchlist and saved profiles use browser storage. The bundled profiles remain available when Hyperliquid is unreachable. An address outside the directory needs a connection for its first lookup.
 
-The ticker and Markets view share a 20-second Hyperliquid perpetuals feed. Chain activity samples the latest HyperEVM mainnet block every six seconds. Both feeds pause in background tabs and back off on errors. Search across markets, trader addresses, and workspace pages using Ctrl+K or Cmd+K.
+Overview, the ticker and Markets share a 20-second Hyperliquid perpetuals feed. The market cards total reported 24-hour volume and dollar open interest across priced instruments, count advancing markets and identify the volume leader. Chain activity samples the latest HyperEVM mainnet block every six seconds and shows its transaction count, gas utilization and base fee. Both feeds pause in background tabs and back off on errors. Search across markets, trader addresses, and workspace pages using Ctrl+K or Cmd+K.
 
 ## Earlier reference tokens
 
@@ -85,7 +89,7 @@ Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste 
 
 **My tokens** stores each submission in the issuing account’s history in this browser. It tracks receipts on the submission network and links mainnet launches to their test transactions. Entries created before network labels were introduced are treated as testnet deployments. Earlier confirmed tests without a linked wallet remain eligible for mainnet verification. **View trader profile** opens a linked wallet directly from the token history. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
 
-Select **Add to MetaMask** beside a confirmed token in **My tokens**. Approve the network switch if prompted, then confirm the token import to see your balance in MetaMask on that HyperEVM network. Importing a token is free.
+For each confirmed token in **My tokens**, Pairform reads the connected wallet’s ERC-20 balance from the deployment network and checks it every minute while the page is visible. Select **Add to MetaMask** and approve the network switch if prompted to see that balance in MetaMask. Importing a token is free.
 
 The contract source is in `contracts/PairformToken.sol`. To rebuild the bundled encoder and creation bytecode, run the following commands from the repository root.
 
