@@ -77,6 +77,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     }).join("");
   }
   let performancePeriod="day";
+  const rankingDollars=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
   function renderPerformance(){
     if(state.view!=="overview")return;
     const board=feed.leaderboard, p=board?.periods[performancePeriod];
@@ -93,6 +94,12 @@ window.addEventListener("pairform:open", function initializeDashboard(){
       ["layers","Highest trading volume",optionalMoney(p?.mostVolume.volume),p?"Trading P&L "+money(p.mostVolume.pnl,true):"",p?.mostVolume.id],
       ["target","Profitable traders",p?percent(p.profitable/p.active*100):"—",p?p.profitable.toLocaleString("en-US")+" of "+p.active.toLocaleString("en-US")+" active wallets":""]
     ]);
+    $("top-pnl-heading").textContent=(performancePeriod==="day"?"24H":periodNames[performancePeriod])+" P&L";
+    $("top-trader-rows").innerHTML=p?p.topTraders.map((row,index)=>{
+      const wallet=esc(row.id);
+      const roi=row.roi===null?"—":(row.roi>0?"+":"")+percent(row.roi*100);
+      return `<tr><td>${index+1}</td><td><button type="button" class="top-trader-wallet inline-link" data-lookup="${wallet}" title="${wallet}" aria-label="Open trader profile ${wallet}"><span class="wallet-full">${wallet}</span><span class="wallet-short">${shortId(row.id)}</span></button></td><td class="${signClass(row.pnl)}">${row.pnl>0?"+":""}${rankingDollars.format(row.pnl)}</td><td class="${signClass(row.roi)}">${roi}</td><td>${rankingDollars.format(row.volume)}</td></tr>`;
+    }).join(""):`<tr><td colspan="5">${status==="Unavailable"?"Trader rankings unavailable.":"Loading trader rankings…"}</td></tr>`;
   }
   $("performance-period").addEventListener("click",event=>{
     const button=event.target.closest("button[data-window]");

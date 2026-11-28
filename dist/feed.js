@@ -23,13 +23,17 @@
     for(const key of ["day","week","month"]){
       const p=board.periods?.[key];
       if(!Number.isSafeInteger(p?.active) || p.active<1 || !Number.isSafeInteger(p.profitable) || p.profitable<0 || p.profitable>p.active)throw Error("Invalid leaderboard counts");
-      for(const row of [p.highest,p.lowest,p.mostVolume]){
+      const top=p.topTraders;
+      if(!Array.isArray(top) || top.length!==Math.min(10,p.active))throw Error("Incomplete trader rankings");
+      for(const row of [p.highest,p.lowest,p.mostVolume,...top]){
         if(!/^0x[0-9a-f]{40}$/.test(row?.id) || !Number.isFinite(row.pnl) || !Number.isFinite(row.volume) || row.volume<=0 || !(row.roi===null || Number.isFinite(row.roi)))throw Error("Invalid leaderboard trader");
       }
+      if(top[0].id!==p.highest.id || top[0].pnl!==p.highest.pnl || new Set(top.map(row=>row.id)).size!==top.length ||
+        top.some((row,i)=>i>0 && top[i-1].pnl<row.pnl))throw Error("Invalid trader ranking order");
     }
     return board;
   }
-  try{leaderboard=validateLeaderboard(window.TraderData?.read("leaderboard.v1",null));}catch{/* Missing or obsolete browser snapshot. */}
+  try{leaderboard=validateLeaderboard(window.TraderData?.read("leaderboard.v2",null));}catch{/* Missing or obsolete browser snapshot. */}
   async function readLeaderboard(url,signal){
     const response=await fetch(url,{credentials:"omit",signal,cache:"no-cache"});
     if(!response.ok)throw Error("Leaderboard unavailable");
@@ -111,7 +115,7 @@
         const next=await readLeaderboard(leaderboardUrl,job.controller.signal);
         if(jobs.get(kind)!==job)return;
         if(!leaderboard || next.asOf>=leaderboard.asOf){
-          leaderboard=next;window.TraderData?.write("leaderboard.v1",next);
+          leaderboard=next;window.TraderData?.write("leaderboard.v2",next);
         }
       } else if(kind==="account"){
         const reading=parseAccount(await post(marketUrl,{type:"clearinghouseState",user:job.owner},job.controller.signal));

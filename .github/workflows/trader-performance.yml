@@ -31,7 +31,7 @@ jobs:
             parent=(-p FETCH_HEAD)
             prior="$RUNNER_TEMP/previous.json"
             git show FETCH_HEAD:trader-performance.json > "$prior"
-            if [[ $(jq -r '.asOf' "$output") -le $(jq -r '.asOf' "$prior") ]]; then exit 0; fi
+            if [[ $(jq -r '.asOf' "$output") -lt $(jq -r '.asOf' "$prior") ]] || cmp -s "$output" "$prior"; then exit 0; fi
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

@@ -65,6 +65,8 @@ The connection controls the interface of this static app. The bundled trader dat
 
 **Trader performance** leads Overview with the highest and lowest trading P&L, the volume leader, and the percentage of profitable wallets on Hyperliquid’s public mainnet leaderboard. Choose 24 hours, 7 days or 30 days. A wallet counts once per period when it reports positive volume and a numeric P&L. A profitable wallet has P&L above zero. The three wallet cards open the corresponding trader profile. [Hyperliquid leaderboard](https://app.hyperliquid.xyz/leaderboard)
 
+The top 10 table ranks those active wallets by dollar P&L for the selected period. It shows the wallet address, P&L, reported ROI and dollar volume. Select a wallet to open its profile. Equal P&L is ordered by wallet address.
+
 A scheduled GitHub Action reads the leaderboard twice an hour and publishes a compact JSON summary on the `trader-performance-cache` branch. Overview checks for updates every five minutes while visible and displays the source file’s modification time in UTC. If the download fails, the browser keeps the newest snapshot it has from an earlier read or the app bundle.
 
 Overview reads the connected wallet’s default mainnet perpetuals account every 20 seconds while the page is visible. It shows account equity, withdrawable funds, exposure, margin used and unrealized P&L. Expand **Open positions** to inspect the individual longs and shorts. The account refreshes when the connected address changes. [Hyperliquid perpetuals API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals)
