@@ -31,7 +31,9 @@
   function init({esc}) {
     const $=id=>document.getElementById(id), wallet=window.PairformWallet;
     const active=()=>!$("vault-view").hidden && !$("dashboard").hidden;
-    let p, selected="", vault="", revision=0, reviewVersion=0, page=0, visible=false, review=null, busy=false, marketList=null;
+    let p, selected="", vault="", revision=0, reviewVersion=0, view="", routeKey="", review=null, busy=false, marketList=null;
+    const M=window.PairformVaultMarket, panels=M.create(esc,address=>window.PairformStudio.contractUrl(chain,address));
+    let rows=[],cache=null,lastScan=0,polling=false,refreshing=false,installed=false;
     const short=a=>a.slice(0,8)+"…"+a.slice(-5);
     const amount=(v,d=6)=>p.formatUnits(v,d);
     const status=m=>{$("vault-status").textContent=m;};
@@ -58,13 +60,13 @@
       }
       return error.message;
     }
-    async function call(to,abi,name,args=[]) {
-      const data=await read("eth_call",[{to,data:abi.encodeFunctionData(name,args)},"latest"]);
+    async function call(to,abi,name,args=[],block="latest") {
+      const data=await read("eth_call",[{to,data:abi.encodeFunctionData(name,args)},block]);
       const result=abi.decodeFunctionResult(name,data);
       return result.length===1?result[0]:result;
     }
-    const f=(name,args)=>call(p.factoryAddress,p.factory,name,args);
-    const v=(address,name,args)=>call(address,p.vault,name,args);
+    const f=(name,args,block)=>call(p.factoryAddress,p.factory,name,args,block);
+    const v=(address,name,args,block)=>call(address,p.vault,name,args,block);
     function resetReview(){reviewVersion++;review=null;$("vault-review").replaceChildren();}
     async function keeperGas(ticket){
       const field=$("keeper-gas"), address=field.dataset.address;
@@ -111,7 +113,8 @@
       if(move===0n)nav=await v(address,"totalAssets");
       if(head<count)first=await v(address,"exits",[head]);
       if(ticket!==revision)return;
-      $("vault-details").hidden=false;$("vault-name").textContent=symbol+" · Vault shares";
+      $("vault-summary").hidden=$("vault-details").hidden=false;$("vault-name").textContent=symbol;
+      $("vault-subtitle").textContent="Trader "+short(selected)+" · HyperEVM testnet";
       const allocator=creator.toLowerCase()===wallet.account.toLowerCase();
       $("vault-fund-core").hidden=!allocator;
       $("vault-funding-note").textContent=move!==0n?"The keeper checks for arrival of the pending transfer.":
@@ -126,60 +129,122 @@
       await markets(ticket);
     }
     async function directory(ticket) {
-      const total=Number(await f("count"));
-      if(ticket!==revision)return;
-      page=Math.min(page,Math.max(0,Math.ceil(total/6)-1));
-      const start=page*6, rows=[];
-      for(let i=start;i<Math.min(start+6,total);i++){
-        const address=await f("vaults",[i]);
-        const [trader,balance]=await Promise.all([v(address,"trader"),v(address,"balanceOf",[wallet.account])]);
-        if(ticket!==revision)return;
-        rows.push(`<tr><td><button class="row-name" data-pick-vault="${trader}">${short(trader)}</button></td><td><a class="inline-link" href="${window.PairformStudio.contractUrl(chain,address)}" target="_blank" rel="noopener noreferrer">${short(address)}</a></td><td>${amount(balance,12)}</td></tr>`);
+      const block=await read("eth_getBlockByNumber",["latest",false]);
+      const tag=block.number,time=Number(BigInt(block.timestamp))*1000;
+      const count=Number(await f("count",[],tag)), account=wallet.account;
+      const next=[];
+      async function entry(index){
+        const address=await f("vaults",[index],tag);
+        const [trader,symbol,supply,balance,move]=await Promise.all([
+          v(address,"trader",[],tag),v(address,"symbol",[],tag),v(address,"totalSupply",[],tag),
+          v(address,"balanceOf",[account],tag),v(address,"movement",[],tag)
+        ]);
+        const assets=move===0n?Number(await v(address,"totalAssets",[],tag))/1e6:null;
+        return {index,address,trader,symbol,assets,time,funded:supply>0n,balance:Number(balance)/1e12,
+          price:assets===null||!supply?null:assets/(Number(supply)/1e12)};
       }
-      if(ticket!==revision)return;
-      $("vault-prev").hidden=page===0;$("vault-next").hidden=start+6>=total;
-      $("vault-registry").innerHTML=rows.length?`<div class="table-scroll"><table><thead><tr><th>Trader</th><th>Share contract</th><th>Your shares</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`:'<p class="empty">The factory is ready. Choose a testnet trader to create its first vault.</p>';
+      for(let start=0;start<count;start+=3){
+        if(ticket!==revision)return false;
+        const indices=Array.from({length:Math.min(3,count-start)},(_,i)=>start+i);
+        next.push(...await Promise.all(indices.map(entry)));
+      }
+      if(ticket!==revision)return false;
+      rows=next;
+      const publish=()=>{
+        for(const row of rows)row.stats=cache?.vaults[row.address.toLowerCase()];
+        panels.setData(rows,"ready",cache);
+      };
+      publish();
+      if(count)void M.history(p.factoryAddress).then(snapshot=>{
+        if(ticket!==revision)return;
+        cache=snapshot;publish();
+      });
+      lastScan=Date.now();return true;
+    }
+    function clearSelection(){
+      vault="";panels.select("");
+      $("vault-details").hidden=$("vault-summary").hidden=true;
+      $("vault-name").textContent="Select a vault";
+      $("vault-subtitle").textContent="Choose a registered token or enter a testnet trader wallet.";
     }
     async function refresh(){
       if(!active())return;
-      const ticket=++revision;resetReview();vault="";$("vault-details").hidden=true;$("vault-setup").replaceChildren();
-      $("vault-prev").hidden=$("vault-next").hidden=true;
+      const ticket=++revision;refreshing=true;resetReview();clearSelection();rows=[];
+      panels.setData([],"loading",cache);$("vault-setup").replaceChildren();
       status("Reading HyperEVM testnet…");
       try{
-        p=await protocol();
-        if(ticket!==revision)return;
+        p=await protocol();if(ticket!==revision)return;
         void keeperGas(ticket);
-        const ready=await factoryReady();
-        if(ticket!==revision)return;
+        const ready=await factoryReady();if(ticket!==revision)return;installed=ready;
         if(!ready){
-          $("vault-registry").innerHTML='<p class="empty">The shared Pairform factory has not been deployed on chain 998.</p>';
+          panels.setData([],"ready",null);
           $("vault-setup").innerHTML=action("install","Review factory deployment");
-          status("Initialize the shared testnet factory once before creating a trader vault.");return;
+          status(view==="terminal"?"Deploy the shared testnet factory to register the first vault.":"The testnet factory is awaiting deployment.");
+          lastScan=Date.now();return;
         }
+        if(!await directory(ticket)||view!=="terminal"){
+          if(ticket===revision)status("Registered vaults on HyperEVM testnet.");
+          return;
+        }
+        if(!selected && rows.length)selected=M.ranked(rows)[0].trader;
         let inactive=false;
         if(selected){
+          $("vault-trader").value=selected;
           const address=await f("vaultFor",[selected]);if(ticket!==revision)return;
           if(address===zero){
             const found=await read("eth_call",[{to:"0x0000000000000000000000000000000000000810",data:"0x"+selected.slice(2).padStart(64,"0")},"latest"]);
             if(ticket!==revision)return;
             inactive=BigInt(found)===0n;
             if(!inactive)$("vault-setup").innerHTML=action("create","Review new vault");
+          }else{
+            vault=address;panels.select(vault);
+            void panels.refreshFills(post,info);
+            await details(vault,ticket);
           }
-          else {vault=address;await details(address,ticket);}
         }
-        await directory(ticket);
-        if(ticket===revision)status(inactive?"This address has no HyperCore testnet account. Choose a recent testnet trader.":selected&&!vault?"This wallet has no Pairform vault yet.":"Read from HyperEVM testnet.");
-      }catch(error){if(ticket===revision)status(error.message);}
+        if(ticket===revision)status(inactive?"This address has no HyperCore testnet account. Choose a recent testnet trader.":selected&&!vault?"This trader has no registered vault yet.":"Read from HyperEVM testnet.");
+      }catch(error){if(ticket===revision){if(!rows.length)panels.setData([],"error",cache);status(error.message);}}
+      finally{if(ticket===revision)refreshing=false;}
     }
     function selectTrader(value){
       if(!/^0x[0-9a-f]{40}$/i.test(value)||value.toLowerCase()===zero){status("Enter a full testnet trader address.");return;}
-      selected=value.toLowerCase();$("vault-trader").value=selected;
-      if(active())refresh();
+      const next="terminal/"+value.toLowerCase();
+      if(location.hash.slice(1)===next){selected=value;refresh();}else location.hash=next;
     }
-    function show(){
-      if(!active()){if(visible){revision++;resetReview();}visible=false;return;}
-      if(!visible){visible=true;refresh();}
+    function show(next){
+      if(!active()){
+        if(view){revision++;resetReview();panels.select("");}
+        view=routeKey="";refreshing=false;return;
+      }
+      const requested=next==="terminal"?location.hash.match(/^#terminal\/(0x[0-9a-f]{40})$/i)?.[1]:"";
+      const key=next+"/"+(requested||"");
+      if(key===routeKey)return;
+      view=next;routeKey=key;if(requested)selected=requested;
+      document.querySelectorAll("[data-view-tab]").forEach(tab=>{
+        if(tab.dataset.viewTab===view)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");
+      });
+      refresh();
     }
+    async function poll(){
+      if(document.hidden || !active() || polling || refreshing || busy)return;
+      polling=true;const ticket=revision;
+      try{
+        if(view==="terminal" && vault)void panels.refreshFills(post,info);
+        if(!p || Date.now()-lastScan<60000 || review)return;
+        if(!rows.length){
+          const ready=await factoryReady();
+          if(ticket!==revision || review)return;
+          if(ready!==installed || (ready && await f("count")>0n)){if(ticket===revision && !review)await refresh();}
+          else lastScan=Date.now();
+          return;
+        }
+        await directory(ticket);
+        if(ticket===revision && view==="terminal" && vault && !review && !busy)await details(vault,ticket);
+      }catch(error){if(ticket===revision)status("Vault refresh unavailable. Showing the previous read.");}
+      finally{polling=false;}
+    }
+    setInterval(poll,20000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});
     async function prepare(key){
       if(busy)return;
       resetReview();
@@ -263,12 +328,12 @@
     $("vault-view").addEventListener("click",e=>{
       const button=e.target.closest("button");if(!button)return;
       if(button.dataset.vaultAct)prepare(button.dataset.vaultAct);
-      if(button.dataset.pickVault){selectTrader(button.dataset.pickVault);if(location.hash==="#tokenized-traders")location.hash="tokenize";}
+      if(button.dataset.pickVault)selectTrader(button.dataset.pickVault);
       if(button.id==="vault-send")send();
     });
     $("vault-view").addEventListener("input",resetReview);
     $("vault-trader").addEventListener("input",()=>{
-      selected="";vault="";revision++;$("vault-setup").replaceChildren();$("vault-details").hidden=true;
+      if($("vault-setup").querySelector('[data-vault-act="create"]'))$("vault-setup").replaceChildren();
       status("Open the entered trader address to continue.");
     });
     $("vault-open").onclick=()=>selectTrader($("vault-trader").value.trim());
@@ -285,7 +350,6 @@
       }catch(error){status(error.message);}
     };
     $("vault-refresh").onclick=refresh;
-    $("vault-prev").onclick=()=>{page--;refresh();};$("vault-next").onclick=()=>{page++;refresh();};
     $("vault-recent").onclick=async()=>{
       try{
         const trades=await post(info,{type:"recentTrades",coin:"BTC"});
@@ -295,7 +359,7 @@
       }catch(error){status(error.message);}
     };
     for(const event of ["pairform:network","pairform:account","pairform:close"])window.addEventListener(event,()=>{
-      revision++;resetReview();if(active())refresh();else visible=false;
+      revision++;resetReview();if(active())refresh();else {view=routeKey="";panels.select("");}
     });
     return {show,selectTrader};
   }

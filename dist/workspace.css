@@ -150,7 +150,67 @@
 }
 
 #vault-view {display:grid; gap:16px}
-#vault-view.directory-first [aria-label="Vault directory"] {order:-1}
+#vault-token-directory,.vault-sidebar,.vault-main {display:grid;gap:16px;align-content:start;min-width:0}
+.vault-toolbar,.vault-tools,.vault-links {display:flex;align-items:center;gap:10px}
+.vault-toolbar {justify-content:space-between;flex-wrap:wrap}
+.vault-links {gap:3px;background:var(--soft);border:1px solid var(--line);padding:3px;border-radius:8px}
+.vault-links a {padding:6px 13px;font-size:.86rem;border-radius:5px;color:var(--muted);font-weight:600}
+.vault-links a[aria-current="page"] {background:var(--panel);color:var(--accent-text);box-shadow:0 1px 4px #0004}
+#vault-status {font-size:.83rem;color:var(--muted)}
+#vault-terminal {display:grid;grid-template-columns:minmax(220px,.77fr) minmax(0,2fr);gap:18px;align-items:start}
+.vault-sidebar .panel,.vault-main .panel,#vault-token-directory .panel {min-width:0}
+.vault-list-panel,.vault-quote,.vault-keeper {padding:20px}
+.vault-list-panel>.search {display:flex;margin:14px 0;width:100%}
+.vault-list-panel input {width:100%;min-width:0}
+.vault-list-panel .empty {padding:19px 0;text-align:left;font-size:.86rem}
+#vault-registry {max-height:480px;overflow:auto}
+.vault-list-row {display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid var(--line)}
+.vault-list-row:last-child {border-bottom:0}
+.vault-list-row:hover,.vault-list-row[aria-current="true"] {background:var(--soft);border-radius:5px}
+.vault-list-row[aria-current="true"] strong:first-child,.vault-symbol {color:var(--accent-text)}
+.vault-list-row span {display:grid;gap:3px;min-width:0}
+.vault-list-row span:last-child {text-align:right}
+.vault-list-row small {font: .72rem var(--mono);color:var(--muted)}
+.vault-list-row strong,.vault-symbol {font:650 .92rem var(--mono)}
+.vault-quote h2 {font-size:clamp(1.2rem,2.2vw,1.7rem)}
+.vault-quote {background:linear-gradient(115deg,var(--panel),#242a24)}
+.vault-mark {width:38px;height:38px;flex:none;border-radius:10px;background:var(--soft) url(mark.svg) center/24px no-repeat;border:1px solid var(--line)}
+.vault-quote .detail-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+#vault-addresses {margin:12px 0}
+.vault-chart-label {display:flex;align-items:baseline;gap:9px;margin:8px 20px 0}
+.vault-chart-label strong {font:600 1.65rem var(--mono)}
+.vault-chart-label span,.vault-chart-label small,.vault-keeper {color:var(--muted);font-size:.83rem}
+.vault-chart-panel .range {display:flex;gap:2px}
+.vault-chart-panel .range button {padding:4px 9px;color:var(--muted);font: .78rem var(--mono);border-radius:5px}
+.vault-chart-panel .range button[aria-pressed="true"] {background:var(--soft);color:var(--accent-text)}
+.vault-chart {margin:14px 18px 18px}
+.vault-chart svg {width:100%;height:auto;display:block}
+.vault-chart text {fill:var(--muted);font:10px var(--mono)}
+.chart-grid line {stroke:var(--line);stroke-dasharray:3 4}
+.vault-chart .price-line {stroke:var(--chart-line);stroke-width:2;fill:none}
+.vault-chart .price-dots {fill:var(--chart-line)}
+.chart-empty {min-height:145px;display:grid;place-content:center;padding:16px;text-align:center;color:var(--muted);font-size:.87rem;background:repeating-linear-gradient(to top,transparent 0 35px,var(--line) 35px 36px)}
+.vault-keeper summary {cursor:pointer;color:var(--text);font-weight:600}
+.vault-keeper p {margin-top:12px}
+.vault-totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vault-totals div {padding:18px 20px;border-right:1px solid var(--line);display:grid;gap:6px}
+.vault-totals div:last-child {border:0}
+.vault-totals span {font-size:.82rem;color:var(--muted)}
+.vault-totals strong {font:600 clamp(1.1rem,2vw,1.65rem) var(--mono)}
+#vault-view .pos {color:var(--mint)} #vault-view .neg {color:var(--loss)}
+@media(max-width:800px) {
+  #vault-terminal {grid-template-columns:1fr}
+  .vault-sidebar {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vault-keeper {grid-column:1/-1}
+  #vault-registry {max-height:190px}
+}
+@media(max-width:540px) {
+  .vault-sidebar {grid-template-columns:1fr}
+  .vault-quote .detail-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vault-totals div {padding:12px 8px}
+  .vault-tools .chain-name {display:none}
+  .vault-list-panel,.vault-quote,.vault-keeper,.vault-lookup {padding:15px}
+}
 #vault-view [id="vault-review"]:empty, #vault-setup:empty, #vault-suggestions:empty {display:none}
 #vault-status, #vault-addresses, #vault-review, #keeper-gas {overflow-wrap:anywhere}
 #vault-details details[open] > * + * {margin-top:12px}

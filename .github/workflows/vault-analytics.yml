@@ -1,0 +1,44 @@
+name: Sample vault analytics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  push:
+    branches: [main]
+    paths: ['scripts/sample-vaults.mjs', '.github/workflows/vault-analytics.yml', 'dist/vault-protocol.js']
+permissions:
+  contents: write
+concurrency:
+  group: vault-analytics-publisher
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Sample chain 998 and publish the public history
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=refs/heads/vault-analytics-cache
+          parents=()
+          work="$RUNNER_TEMP/analytics"
+          mkdir -p "$work"
+          if [[ -n "$(git ls-remote origin "$ref")" ]]; then
+            git fetch --depth=1 origin "$ref"
+            parent=$(git rev-parse FETCH_HEAD)
+            parents=(-p "$parent")
+            git show "$parent:ledger.json" > "$work/prior.json"
+          fi
+          node scripts/sample-vaults.mjs "$work/prior.json" "$work/ledger.json" "$work/analytics.json"
+          if [[ -f "$work/prior.json" ]] && cmp -s "$work/prior.json" "$work/ledger.json"; then exit 0; fi
+          echo '{"git":{"deploymentEnabled":false}}' > "$work/vercel.json"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          tree=$(for file in analytics.json ledger.json vercel.json; do
+            printf '100644 blob %s\t%s\n' "$(git hash-object -w "$work/$file")" "$file"
+          done | git mktree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m "Update testnet vault analytics")
+          git push origin "$commit:$ref"

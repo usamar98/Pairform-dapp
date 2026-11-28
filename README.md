@@ -4,14 +4,20 @@ Pairform lets holders pool test USDC in independently issued HyperEVM vaults. Ea
 
 ## Testnet vaults
 
-Open **Trader vaults**. The first user can install the common factory through MetaMask. All browsers derive its address from the same CREATE2 deployment proxy, salt and constructor data. The interface verifies the proxy before installation and verifies the factory bytecode before preparing vault actions. The factory accepts the exact compiled Pairform vault creation code, once per active HyperCore testnet trader.
+Open **Terminal**. The first user can install the common factory through MetaMask. All browsers derive its address from the same CREATE2 deployment proxy, salt and constructor data. The interface verifies the proxy before installation and verifies the factory bytecode before preparing vault actions. The factory accepts the exact compiled Pairform vault creation code, once per active HyperCore testnet trader.
 
-1. Choose a wallet from **Recent testnet traders** or enter a testnet address. Review creation and confirm in MetaMask. The creator becomes the allocator.
+1. Choose a wallet from **Recent traders** or enter a testnet address. Review creation and confirm in MetaMask. The creator becomes the allocator.
 2. Approve an amount of chain-998 USDC, then deposit. The opening rate is one share per USDC. Subsequent deposits and redemptions use net assets and outstanding supply with virtual assets/shares for rounding protection. Shares have 12 decimals and test USDC has six.
 3. The creator enters at least 10 available test USDC and selects **Fund trading account**. This moves the amount into the vault’s HyperCore perp account through Circle’s deposit wallet. The hosted keeper confirms the credit and checks for trader position changes even with the app closed. The contract scales the trader’s signed position to the vault’s Core equity and submits an IOC limit order through CoreWriter. The target gross exposure is scaled down when the trader exceeds 1x. Venue minimums, latency, available collateral and partial fills affect tracking.
 4. Redeem against available EVM cash, or queue shares. Queued shares stay exposed to vault P&L until settlement and can be cancelled. If available cash cannot cover the queue, mirror targets change to zero. Once positions are flat, return withdrawable USDC to Core spot and then to the vault on HyperEVM. Confirm each credit before the next leg. Core-to-EVM transfers require test HYPE in the vault’s Core spot account for gas. Anyone can select **Settle next exit** to set aside the payout for its holder. The holder selects **Claim settled USDC** to receive it in their wallet.
 
 NAV includes EVM USDC, Core spot USDC and signed default-perp account equity. Deposits and payouts pause while a cross-layer transfer is awaiting its destination balance. The contract does not let the allocator edit NAV, select a payout address or pass arbitrary orders. This build targets the default USDC perpetual market on testnet. A mainnet trader’s positions are separate from their testnet account.
+
+### Terminal and Vault tokens
+
+**Terminal** has a searchable vault list, share backing over 1, 7 and 30 days, and the selected vault’s latest HyperCore perpetual fills. The fill feed refreshes every 20 seconds while the page is visible. A terminal link includes the trader address so another user can open the same vault. **Vault tokens** separates vaults with outstanding shares from vaults awaiting funding, including fully redeemed vaults. Rows rank by cumulative deposited USDC. The backing total reflects current net assets.
+
+The read-only analytics workflow targets 15-minute intervals. It replays confirmed deposit and ERC-20 transfer logs, reconciles balances against total supply, and records NAV per outstanding share at the same block. Holder counts cover nonzero share balances outside the vault escrow. The 24-hour return compares the current share value with an observation within 30 minutes of the previous day’s value. Missing observations and unsettled transfers appear as gaps. The public history is published on the `vault-analytics-cache` branch. The browser independently verifies the live registry before displaying or transacting with its vaults.
 
 ### Automatic testnet mirroring
 

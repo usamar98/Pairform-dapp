@@ -18,6 +18,7 @@
   <script defer src="token-index.js"></script>
   <script defer src="tokenized.js"></script>
   <script defer src="workspace.js"></script>
+  <script defer src="vault-market.js"></script>
   <script defer src="vault-ui.js"></script>
   <script defer src="app.js"></script>
   <script defer src="wallet.js"></script>
@@ -47,14 +48,14 @@
       <span class="rail-label">Workspace</span>
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
       <a href="#traders" data-nav="traders"><i data-icon="layers"></i>Trader directory</a>
-      <a href="#tokenized-traders" data-nav="tokenized-traders"><i data-icon="token"></i>Tokenized traders</a>
+      <a href="#vtokens" data-nav="vtokens"><i data-icon="token"></i>Vault tokens</a>
       <a href="#markets" data-nav="markets"><i data-icon="bars"></i>Markets</a>
       <a href="#chain" data-nav="chain"><i data-icon="activity"></i>Chain activity</a>
       <span class="rail-label">Research</span>
       <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
       <a href="#watchlist" data-nav="watchlist"><i data-icon="bookmark"></i>Watchlist<span id="nav-count"></span></a>
-      <span class="rail-label">Trader vaults</span>
-      <a href="#tokenize" data-nav="tokenize"><i data-icon="token"></i>Trader vaults</a>
+      <span class="rail-label">Vaults</span>
+      <a href="#terminal" data-nav="terminal"><i data-icon="token"></i>Terminal</a>
       <a href="#legacy-studio" data-nav="legacy-studio"><i data-icon="layers"></i>Reference token studio</a>
       <a href="#reference-contracts" data-nav="reference-contracts"><i data-icon="layers"></i>Reference contracts</a>
       <a href="#issuances" data-nav="issuances"><i data-icon="wallet"></i>My tokens</a>
@@ -68,13 +69,13 @@
       <button type="button" id="open-menu" class="outline" aria-label="Open navigation" aria-haspopup="dialog"><i data-icon="menu"></i></button>
       <button type="button" class="command-search" id="open-search" aria-label="Search traders, markets, or pages" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"><i data-icon="search"></i><span>Search traders, markets, or pages</span><kbd>Ctrl K</kbd></button>
       <a href="#chain" class="chain-chip" title="View observed HyperEVM blocks"><i data-icon="layers"></i><span id="head-block">HyperEVM</span></a>
-      <a href="#tokenize" class="tokenize-cta"><i data-icon="token"></i><span>Tokenize</span></a>
+      <a href="#terminal" class="tokenize-cta"><i data-icon="token"></i><span>Tokenize</span></a>
       <details id="account-menu"><summary class="wallet-session" aria-label="Connected wallet options"><img src="metamask-fox.svg" width="19" height="19" alt=""><span id="wallet-address"></span><i data-icon="down"></i></summary><div class="account-actions"><small>Connected with MetaMask</small><button id="own-profile" type="button">View my trader profile</button><button id="copy-wallet" type="button">Copy wallet address</button><button id="exit-wallet" type="button">Exit wallet session</button></div></details>
     </div>
   </header>
   <main id="content" tabindex="-1">
     <div class="page-head">
-      <div><div class="eyebrow"><span class="signal-bars"></span><span id="section-label">HyperEVM testnet</span></div><h1 id="page-title">Trader vaults</h1><p id="page-intro">Follow a testnet trader, fund a vault with USDC and manage your redeemable shares.</p></div>
+      <div><div class="eyebrow"><span class="signal-bars"></span><span id="section-label">HyperEVM testnet</span></div><h1 id="page-title">Terminal</h1><p id="page-intro">Inspect vault backing, share performance and confirmed trades.</p></div>
       <div class="refresh-group"><span id="snapshot-time"></span><button id="refresh" class="outline"><i data-icon="refresh"></i><span>Refresh data</span></button></div>
     </div>
     <section id="overview" aria-label="Trader discovery">
@@ -119,27 +120,49 @@
       <div class="table-scroll"><table><thead><tr><th>Block</th><th>Time (UTC)</th><th>Transactions</th><th>Gas used</th><th>Base fee</th></tr></thead><tbody id="block-rows"></tbody></table></div>
     </section>
     <section id="vault-view" hidden>
-      <section class="panel studio-form">
-        <div class="panel-title"><i data-icon="layers"></i><h2>Trader vaults</h2></div>
-        <p class="form-note">Deposit test USDC to receive a share of a vault. Its value follows the assets held in that vault and the results of its own HyperCore trades.</p>
-        <label>Testnet trader wallet<input id="vault-trader" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
-        <div class="dialog-actions"><button type="button" class="outline" id="vault-recent">Recent testnet traders</button><button type="button" class="tokenize-cta" id="vault-open">Open trader vault</button><button class="outline" type="button" id="vault-refresh">Refresh</button></div>
-        <div id="vault-suggestions" class="dialog-actions"></div>
-        <p class="form-note">The hosted keeper checks registered vaults about every five minutes. Once the creator funds the vault’s HyperCore trading account, it can follow the trader while this page is closed. <a class="inline-link" href="https://github.com/usamar98/Pairform-dapp/actions/workflows/testnet-vault-keeper.yml" target="_blank" rel="noopener noreferrer">View keeper runs</a></p>
-        <p class="form-note" id="keeper-gas" data-address="0xe86dF8f650C069f8418ca9B67c7544Ab11F33e05"></p>
-        <p id="vault-status" role="status" aria-live="polite"></p>
-        <div id="vault-setup"></div>
-        <div id="vault-review" aria-live="polite"></div>
+      <div class="vault-toolbar">
+        <div class="vault-links" aria-label="Vault workspace">
+          <a href="#terminal" data-view-tab="terminal">Terminal</a><a href="#vtokens" data-view-tab="vtokens">Vault tokens</a>
+        </div>
+        <div class="vault-tools"><span class="chain-name">HyperEVM testnet</span><button class="outline" type="button" id="vault-refresh" aria-label="Refresh vault data"><i data-icon="refresh"></i>Refresh</button></div>
+      </div>
+      <p id="vault-status" role="status" aria-live="polite"></p>
+      <div id="vault-review" class="panel studio-form" aria-live="polite"></div>
+      <section id="vault-token-directory" hidden>
+        <div class="vault-totals" id="token-totals" aria-label="Vault totals"></div>
+        <div class="panel streaming-panel">
+          <div class="directory-top"><div class="panel-title"><i data-icon="layers"></i><h2>Funded vaults</h2></div><label class="search"><i data-icon="search"></i><input id="tokens-filter" type="search" placeholder="Search tokens or wallets" aria-label="Search vault tokens"></label></div>
+          <p class="feed-meta">Ranked by cumulative test USDC deposited.</p><div id="funded-tokens"></div>
+        </div>
+        <div class="panel streaming-panel"><div class="directory-top"><div class="panel-title"><i data-icon="token"></i><h2>Awaiting funding</h2></div><a class="inline-link" href="#terminal">Open Terminal</a></div><div id="waiting-tokens"></div></div>
+        <p class="feed-meta" id="token-index-time"></p>
       </section>
-      <section class="panel streaming-panel" aria-label="Vault directory">
-        <div class="directory-top"><div class="panel-title"><i data-icon="wallet"></i><h2>Vault directory</h2></div><span class="chain-name">HyperEVM testnet · 998</span></div>
-        <div id="vault-registry"></div>
-        <div class="table-foot"><button id="vault-prev" type="button" class="outline" hidden>Previous</button><button id="vault-next" type="button" class="outline" hidden>Next</button></div>
-      </section>
-      <section class="panel studio-form" id="vault-details" hidden>
-        <h2 id="vault-name">Vault shares</h2><div id="vault-values" class="detail-stats"></div>
-        <p id="vault-addresses" class="form-note"></p>
-        <button type="button" class="outline" id="vault-import">Add shares to MetaMask</button>
+      <div id="vault-terminal">
+        <aside class="vault-sidebar">
+          <section class="panel vault-list-panel"><div class="panel-title"><i data-icon="layers"></i><h2>Vault list</h2></div>
+            <label class="search"><i data-icon="search"></i><input id="terminal-filter" type="search" placeholder="Symbol or wallet" aria-label="Search terminal vaults"></label><div id="vault-registry"></div>
+          </section>
+          <section class="panel studio-form vault-lookup">
+            <h2>Open a trader</h2>
+            <label>Testnet trader wallet<input id="vault-trader" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+            <div class="dialog-actions"><button type="button" class="tokenize-cta" id="vault-open">Open vault</button><button type="button" class="outline" id="vault-recent">Recent traders</button></div>
+            <div id="vault-suggestions" class="dialog-actions"></div><div id="vault-setup"></div>
+          </section>
+          <details class="panel vault-keeper"><summary>Keeper status</summary><p class="form-note">The keeper checks funded trading accounts about every five minutes. <a class="inline-link" href="https://github.com/usamar98/Pairform-dapp/actions/workflows/testnet-vault-keeper.yml" target="_blank" rel="noopener noreferrer">View runs</a></p><p class="form-note" id="keeper-gas" data-address="0xe86dF8f650C069f8418ca9B67c7544Ab11F33e05"></p></details>
+        </aside>
+        <div class="vault-main">
+          <section class="panel vault-quote">
+            <div class="panel-title"><span class="vault-mark" aria-hidden="true"></span><div><h2 id="vault-name">Select a vault</h2><p class="form-note" id="vault-subtitle">Choose a registered token or enter a testnet trader wallet.</p></div></div>
+            <div id="vault-summary" hidden><div id="vault-values" class="detail-stats"></div><p id="vault-addresses" class="form-note"></p><button type="button" class="outline" id="vault-import">Add shares to MetaMask</button></div>
+          </section>
+          <section class="panel vault-chart-panel">
+            <div class="directory-top"><div class="panel-title"><i data-icon="bars"></i><h2>Share value</h2></div><div class="range" role="group" aria-label="Share value period"><button type="button" data-vault-days="1" aria-pressed="true">1D</button><button type="button" data-vault-days="7" aria-pressed="false">7D</button><button type="button" data-vault-days="30" aria-pressed="false">30D</button></div></div>
+            <div class="vault-chart-label"><strong id="share-quote">—</strong><span>USDC per share</span><small id="share-change"></small></div>
+            <div id="share-history" class="vault-chart" aria-live="polite"></div>
+          </section>
+          <section class="panel streaming-panel"><div class="directory-top"><div class="panel-title"><i data-icon="activity"></i><h2>Mirror fills</h2></div><span id="fill-time" class="chain-name">HyperCore testnet</span></div><div id="vault-fills" aria-live="polite"></div></section>
+          <section class="panel studio-form" id="vault-details" hidden>
+            <h2>Manage shares</h2>
         <label>Test USDC<input id="vault-usdc" inputmode="decimal" placeholder="0.00"></label>
         <div class="dialog-actions"><button class="outline" data-vault-act="approve">Approve amount</button><button class="tokenize-cta" data-vault-act="deposit">Deposit USDC</button><button class="outline" data-vault-act="allocate" id="vault-fund-core" hidden>Fund trading account</button></div>
         <p class="form-note" id="vault-funding-note"></p>
@@ -158,6 +181,8 @@
           <p class="form-note">The creator allocates idle USDC. A return needs flat positions and test HYPE in the vault’s HyperCore spot account for bridge gas. Confirm each movement before sending the next leg.</p>
         </details>
       </section>
+        </div>
+      </div>
     </section>
     <section id="studio-view" hidden>
       <div class="studio-modes" role="group" aria-label="Deployment stage">
@@ -183,7 +208,7 @@
       <div class="panel review-panel" id="issue-review" hidden></div>
       <p id="issue-status" role="status" aria-live="polite"></p>
     </section>
-    <section id="issuances-view" class="panel streaming-panel" hidden><div class="directory-top"><div class="panel-title"><i data-icon="wallet"></i><h2>Your token launches</h2></div><a class="inline-link" href="#legacy-studio">Create reference token</a></div><p><a href="#tokenized-traders" class="inline-link">View your vault share balances</a></p><p id="watch-status" role="status"></p><div id="issue-history"></div></section>
+    <section id="issuances-view" class="panel streaming-panel" hidden><div class="directory-top"><div class="panel-title"><i data-icon="wallet"></i><h2>Your token launches</h2></div><a class="inline-link" href="#legacy-studio">Create reference token</a></div><p><a href="#vtokens" class="inline-link">View your vault share balances</a></p><p id="watch-status" role="status"></p><div id="issue-history"></div></section>
     <section id="directory" class="panel directory">
       <div class="directory-top"><div class="panel-title"><i data-icon="layers"></i><h2 id="directory-title">Trader directory</h2><span id="table-count" class="count"></span></div>
         <div class="table-actions"><label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search traders" aria-label="Search traders"></label>

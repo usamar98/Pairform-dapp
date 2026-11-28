@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs && node build-vault.mjs",
-    "test": "node --test contract.test.mjs vault.test.mjs keeper.test.mjs"
+    "test": "node --test contract.test.mjs vault.test.mjs keeper.test.mjs vault-analytics.test.mjs"
   },
   "devDependencies": {
     "@ethereumjs/vm": "8.1.1",

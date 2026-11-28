@@ -16,7 +16,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   let traders = directory();
   const storedList = D.read("watchlist", []);
   const saved = new Set(Array.isArray(storedList) ? storedList.filter(D.validId).map(id => id.toLowerCase()) : []);
-  const pages = ["overview","traders","tokenized-traders","reference-contracts","markets","chain","compare","watchlist","tokenize","legacy-studio","issuances"];
+  const pages = ["overview","traders","vtokens","reference-contracts","markets","chain","compare","watchlist","terminal","legacy-studio","issuances"];
   const state = {view:"overview", period:"month", spot:0, page:1, sort:"equity", query:"", pair:[]};
   const pageSize = 6;
   const icons = {
@@ -299,20 +299,20 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   }
   function render() {
     const pageInfo={
-      overview:["Trader discovery","Research mainnet wallets here, or open Trader vaults to follow an active testnet trader with test USDC."],
+      overview:["Trader discovery","Research mainnet wallets here, or open the Terminal to follow an active testnet trader with test USDC."],
       traders:["Trader directory","Compare wallet equity, trading profit and volume. Open a profile to look up the same address on testnet."],
-      "tokenized-traders":["Tokenized traders","Browse registered trader wallets, open their share contracts and check your testnet balances."],
+      "vtokens":["Vault tokens","Discover funded vaults, compare their shares and find traders awaiting funding."],
       "reference-contracts":["Reference contracts","Explore earlier fixed-supply tokens by trader."],
       markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
       chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
-      tokenize:["Trader vaults","Follow a testnet trader, fund a vault with USDC and manage your redeemable shares."],
-      "legacy-studio":["Reference token studio","Issue a fixed-supply reference token. Vault shares are available in Trader vaults."],
+      terminal:["Terminal","Inspect vault backing, share performance and confirmed trades."],
+      "legacy-studio":["Reference token studio","Issue a fixed-supply reference token. Vault shares are available in the Terminal."],
       issuances:["My tokens","Revisit the tokens you issued, their trader profiles and their on-chain deployments."],
       compare:["Compare traders","See how two wallets traded over the same day, week and month."],
       watchlist:["Watchlist","Your saved traders, stored in this browser."]
     };
     const [title,intro]=pageInfo[state.view];
-    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",tokenize:"HyperEVM testnet","tokenized-traders":"HyperEVM testnet","legacy-studio":"Reference tokens",issuances:"Token studio"})[state.view] || "Wallet research";
+    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",terminal:"HyperEVM testnet","vtokens":"HyperEVM testnet","legacy-studio":"Reference tokens",issuances:"Token studio"})[state.view] || "Wallet research";
     document.title=`${title} · Pairform`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
     $("snapshot-time").textContent="Featured · "+stamp();
@@ -322,8 +322,9 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     $("markets-view").hidden=state.view!=="markets";
     $("chain-view").hidden=state.view!=="chain";
     $("studio-view").hidden=state.view!=="legacy-studio";
-    $("vault-view").hidden=!(state.view==="tokenize" || state.view==="tokenized-traders");
-    $("vault-view").classList.toggle("directory-first",state.view==="tokenized-traders");
+    $("vault-view").hidden=!(state.view==="terminal" || state.view==="vtokens");
+    $("vault-terminal").hidden=state.view!=="terminal";
+    $("vault-token-directory").hidden=state.view!=="vtokens";
     $("issuances-view").hidden=state.view!=="issuances";
     $("tokenized-view").hidden=state.view!=="reference-contracts";
     document.querySelector(".refresh-group").hidden=!["overview","traders","watchlist","compare"].includes(state.view);
@@ -333,13 +334,14 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     renderTable();
     workspace.render();
     tokenized.show();
-    vaultUI.show();
+    vaultUI.show(state.view);
   }
   function route() {
     if ($("dashboard").hidden) return;
-    const name=location.hash.slice(1);
+    const fragment=location.hash.slice(1);
+    const name=fragment==="tokenize" || /^terminal\/0x[0-9a-f]{40}$/i.test(fragment)?"terminal":fragment==="tokenized-traders"?"vtokens":fragment;
     if(name==="content"){render();return;}
-    state.view=!name?"tokenize":name==="vaults"?"traders":pages.includes(name)?name:"overview";
+    state.view=!name?"terminal":name==="vaults"?"traders":pages.includes(name)?name:"overview";
     state.page=1;state.query="";$("search").value="";
     render();
   }
@@ -354,7 +356,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
       $("dialog").close();
       location.hash="reference-contracts";
     }
-    if(b.dataset.reference){vaultUI.selectTrader(b.dataset.reference);$("dialog").close();location.hash="tokenize";}
+    if(b.dataset.reference){$("dialog").close();location.hash="terminal/"+b.dataset.reference;}
     if(b.dataset.compare){state.pair=[b.dataset.compare,traders.find(v=>v.id!==b.dataset.compare)?.id];$("dialog").close();location.hash="compare";}
     if(b.dataset.page){state.page=Number(b.dataset.page);renderTable();$("pagination").querySelector(`[data-page="${state.page}"]`)?.focus({preventScroll:true});}
   });
