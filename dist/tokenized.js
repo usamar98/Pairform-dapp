@@ -22,7 +22,7 @@
     const $ = id => document.getElementById(id);
     const api = window.PairformIndex, studio = window.PairformStudio;
     const indexes = {}, statuses = {};
-    let page = 1, running = false, timer, lastCheck = 0, hasOpened = false;
+    let page = 1, running = false, timer, lastCheck = 0, lastCheckpoint = 0;
     const active = () => !$("tokenized-view").hidden && !$("dashboard").hidden && !document.hidden;
     const short = value => value.slice(0,8) + "…" + value.slice(-6);
     function render() {
@@ -67,24 +67,25 @@
     }
     async function update(chain, encoder) {
       const start = indexes[chain] || {chain, through:api.starts[chain], tokens:[]};
+      const deadline = Date.now() + 60000;
       statuses[chain] = "Checking chain";
       try {
         const result = await api.scan(start, (method,params) => api.rpc(chain,method,params), encoder, {
-          active, onRange(index) { accept(chain,index); if (active()) render(); }
+          active:() => active() && Date.now() < deadline, onRange(index) { accept(chain,index); if (active()) render(); }
         });
         accept(chain, result);
-        statuses[chain] = "";
+        statuses[chain] = Date.now() >= deadline ? "Catching up" : "";
       } catch { statuses[chain] = "Update unavailable"; }
     }
-    async function refresh() {
+    async function refresh(checkShared = false) {
       if (running || !active()) return;
       running = true;
       try {
         for (const chain of chains) statuses[chain] = "Checking chain";
         render();
-        if (!hasOpened) {
+        if (checkShared || Date.now() - lastCheckpoint >= 300000) {
+          lastCheckpoint = Date.now();
           await Promise.all([loadCheckpoint("token-directory.json",5000), loadCheckpoint(shared,5000)]);
-          hasOpened = true;
         }
         if (!active()) return;
         const encoder = await studio.loadContract();
@@ -110,7 +111,7 @@
       else schedule();
     }
     $("tokenized-query").oninput = $("tokenized-network").onchange = () => { page=1; render(); };
-    $("tokenized-refresh").onclick = refresh;
+    $("tokenized-refresh").onclick = () => refresh(true);
     $("tokenized-back").onclick = () => { page--; render(); };
     $("tokenized-next").onclick = () => { page++; render(); };
     document.addEventListener("visibilitychange",show);

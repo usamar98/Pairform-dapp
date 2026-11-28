@@ -88,3 +88,10 @@ test("malformed shared checkpoints cannot inject explorer destinations or duplic
     assert.equal(api.validIndex({...verified,tokens},chain),false);
   }
 });
+test("contract links use the deployed network's address viewer",()=>{
+  const {contractUrl}=window.PairformStudio;
+  assert.equal(contractUrl("0x3e7",a("a")),"https://hyperevmscan.io/address/"+a("a"));
+  assert.equal(contractUrl("0x3e6",a("a")),"https://thirdweb.com/HyperEVM-testnet/"+a("a"));
+  assert.throws(()=>contractUrl("0x1",a("a")));
+  assert.throws(()=>contractUrl("0x3e7","https://example.com"));
+});

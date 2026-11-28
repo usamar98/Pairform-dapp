@@ -12,9 +12,13 @@ const api = window.PairformIndex;
 const [input, output] = process.argv.slice(2);
 if (!input || !output) throw Error("Pass a checkpoint JSON path (or '-' for first scan) and an output JSON path.");
 const previous = input === "-" ? {} : JSON.parse(await readFile(input, "utf8"));
+const bundled = input === "-" ? {} : JSON.parse(await readFile(new URL("token-directory.json", shipped), "utf8"));
+// Leave time for the scheduled job to publish completed ranges after a prolonged RPC slowdown.
+const deadline = input === "-" ? Infinity : Date.now() + 30 * 60 * 1000;
 async function update(chain) {
-  const start = input === "-" ? {chain, through:api.starts[chain], tokens:[]} : previous[chain];
+  let start = input === "-" ? {chain, through:api.starts[chain], tokens:[]} : previous[chain];
   if (!api.validIndex(start, chain)) throw Error("Invalid starting checkpoint for " + chain);
+  if (api.validIndex(bundled[chain], chain) && bundled[chain].through > start.through) start = bundled[chain];
   let completed = start;
   async function read(method, params) {
     for (let attempt = 0; ; attempt++) {
@@ -30,7 +34,7 @@ async function update(chain) {
   }
   let reported = start.through;
   try {
-    completed = await api.scan(start, read, context.PairformContract, {onRange(index, target) {
+    completed = await api.scan(start, read, context.PairformContract, {active:() => Date.now() < deadline, onRange(index, target) {
       completed = index;
       if (index.through - reported >= 5000) {
         console.log(chain, "scanned through", index.through, "of", target);

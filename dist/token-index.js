@@ -87,22 +87,33 @@
     }
     return index;
   }
-  let nextRead = 0;
-  async function rpc(chain, method, params) {
-    const slot = Math.max(Date.now(), nextRead);
-    nextRead = slot + 900;
+  const nextRead = new Map();
+  async function request(url, method, params) {
+    const slot = Math.max(Date.now(), nextRead.get(url) || 0);
+    nextRead.set(url, slot + 900);
     if (slot > Date.now()) await new Promise(resolve => setTimeout(resolve, slot - Date.now()));
-    const url = window.PairformStudio.networkFor(chain).rpc;
     const response = await fetch(url, {method:"POST", credentials:"omit", signal:AbortSignal.timeout(18000),
       headers:{"Content-Type":"application/json"}, body:JSON.stringify({jsonrpc:"2.0", id:1, method, params})});
-    if (response.status === 429) nextRead = Math.max(nextRead, Date.now()+60000);
+    if (response.status === 429) nextRead.set(url, Date.now()+60000);
     if (!response.ok) throw Error("HyperEVM RPC returned HTTP " + response.status);
     const payload = await response.json();
     if (payload.error) {
-      if (/rate limit/i.test(payload.error.message)) nextRead = Math.max(nextRead, Date.now()+60000);
+      if (/rate limit/i.test(payload.error.message)) nextRead.set(url, Date.now()+60000);
       throw Error(payload.error.message);
     }
     return payload.result;
+  }
+  let archiveRetryAt = 0;
+  async function rpc(chain, method, params) {
+    const official = window.PairformStudio.networkFor(chain).rpc;
+    if (chain === "0x3e7" && Date.now() >= archiveRetryAt) {
+      try { return await request("https://rpc.hypurrscan.io",method,params); }
+      catch (error) {
+        if (/range|too many (results|logs)|response size/i.test(error.message)) throw error;
+        archiveRetryAt = Date.now() + 60000;
+      }
+    }
+    return request(official,method,params);
   }
   window.PairformIndex = {starts, validIndex, scan, rpc};
 })();
