@@ -1,0 +1,74 @@
+.wallet-entry {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  padding: 100px 24px;
+  color: var(--text);
+  background: radial-gradient(ellipse at 0% 40%, #35241d 0%, transparent 42%),
+              radial-gradient(ellipse at 99% 81%, #25322a 0%, transparent 42%), var(--bg);
+}
+.wallet-entry::before, .wallet-entry::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.wallet-entry::before {
+  background-image: linear-gradient(#c3c9b509 1px, transparent 1px), linear-gradient(90deg, #c3c9b509 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: radial-gradient(ellipse at center, transparent, #000 87%);
+}
+.wallet-entry::after {background: url("entry-ribbons.svg") center / 100% 100% no-repeat}
+.entry-brand {position: absolute; top: clamp(22px, 3.7vw, 48px); left: clamp(22px, 4.3vw, 72px)}
+.entry-center {position: relative; text-align: center; padding: 12px 0; max-width: 100%}
+.entry-center h1 {
+  font-size: clamp(3.5rem, 8.1vw, 8.1rem);
+  font-weight: 530;
+  line-height: .99;
+  letter-spacing: -.077em;
+  margin: 0;
+}
+.entry-center h1 em {
+  color: #ff906d;
+  font: italic 1.06em/1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.069em;
+}
+.entry-description {margin: 19px auto 28px; color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.18rem); text-wrap: balance}
+.connect-wallet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-height: 54px;
+  padding: 12px 26px;
+  border-radius: 10px;
+  border: 1px solid #fff7;
+  box-shadow: 0 3px 0 #080a08, 0 10px 30px #0003;
+  background: var(--text);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 1rem;
+}
+.connect-wallet img {display: block; object-fit: contain}
+.connect-wallet:hover {background: #fffaf2}
+.connect-wallet:active {transform: translateY(1px)}
+.connect-wallet:disabled {opacity: .8; cursor: wait}
+.entry-feedback {position: absolute; top: 100%; left: 50%; width: min(440px, 83vw); transform: translateX(-50%); font-size: .9rem; color: var(--muted)}
+.entry-feedback a {display: inline-block; margin: 7px 9px 0; color: var(--accent-text); text-decoration: underline; text-underline-offset: 4px}
+.wallet-session {font: .81rem var(--mono)}
+.wallet-session img {display: block}
+@media (max-width: 650px) {
+  .wallet-entry::after {background-size: 132% 100%}
+  .entry-center h1 {font-size: clamp(3.1rem, 12vw, 4.5rem)}
+  .entry-description {max-width: 29ch}
+  .wallet-session {gap: 5px; padding-inline: 8px}
+}
+@media (max-height: 470px) {
+  .wallet-entry {padding: 80px 20px 35px}
+  .entry-feedback {position: static; margin: 12px auto 0; transform: none}
+}

@@ -1,4 +1,4 @@
-(function(){
+window.addEventListener("pairform:open", function initializeDashboard(){
   "use strict";
   const $ = id => document.getElementById(id);
   const D = window.VaultData;
@@ -265,8 +265,9 @@
     renderTable();
   }
   function route() {
+    if ($("dashboard").hidden) return;
     const name=location.hash.slice(1);
-    if(name==="content")return;
+    if(name==="content"){render();return;}
     state.view=pages.includes(name)?name:"overview";
     state.page=1;state.query="";$("search").value="";
     render();
@@ -282,7 +283,7 @@
   $("search").addEventListener("input",e=>{state.query=e.target.value;state.page=1;renderTable();});
   $("sort").addEventListener("change",e=>{state.sort=e.target.value;state.page=1;renderTable();});
   $("comparison").addEventListener("change",e=>{if(e.target.matches("[data-pick]")){const i=Number(e.target.dataset.pick);state.pair[i]=e.target.value;renderCompare();$("comparison").querySelector(`[data-pick="${i}"]`).focus();}});
-  $("method").onclick=methodology;$("source-button").onclick=methodology;
+  $("method").onclick=methodology;
   $("close").onclick=()=>$("dialog").close();
   $("dialog").addEventListener("click",e=>{if(e.target===$("dialog")){const r=$("dialog").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$("dialog").close();}});
   $("dialog").addEventListener("close",()=>{dialogVault=null;});
@@ -298,5 +299,6 @@
     finally{button.disabled=false;label.textContent="Refresh data";}
   });
   new ResizeObserver(()=>{if(state.view==="overview"){renderChart();terrain();}}).observe($("plot"));
+  window.addEventListener("pairform:open",route);
   route();
-})();
+}, {once:true});

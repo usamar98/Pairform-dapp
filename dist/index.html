@@ -5,15 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#141615">
   <meta name="description" content="Explore Hyperliquid vault capital, compare historical performance, and keep a private watchlist in your browser.">
-  <title>Pairform · Vault analytics</title>
+  <title>Connect wallet · Pairform</title>
   <link rel="icon" href="mark.svg?v=pairform" type="image/svg+xml">
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="wallet.css">
   <script defer src="snapshot.js"></script>
   <script defer src="data.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="wallet.js"></script>
 </head>
 <body>
+  <section class="wallet-entry" id="wallet-entry" aria-labelledby="entry-title">
+    <div class="entry-brand brand"><img src="mark.svg?v=pairform" alt="" width="36" height="36">Pairform</div>
+    <div class="entry-center">
+      <h1 id="entry-title">Vault <em>analytics</em></h1>
+      <p class="entry-description">Connect your wallet to explore Hyperliquid vaults.</p>
+      <button class="connect-wallet" id="connect-wallet" type="button" aria-describedby="wallet-status">
+        <img src="metamask-fox.svg" alt="MetaMask" width="30" height="30"><span id="connect-label">Connect wallet</span>
+      </button>
+      <div class="entry-feedback">
+        <p id="wallet-status" role="status" aria-live="polite"></p>
+        <p id="wallet-help" hidden><a href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">Get MetaMask</a><a id="wallet-mobile" hidden>Open in MetaMask</a></p>
+        <noscript>Enable JavaScript to connect your wallet.</noscript>
+      </div>
+    </div>
+  </section>
+  <div id="dashboard" hidden>
   <a class="skip" href="#content">Skip to content</a>
   <header class="topbar"><div class="bar-inner">
     <a class="brand" href="#overview" aria-label="Pairform overview"><img src="mark.svg?v=pairform" width="36" height="36" alt="">Pairform</a>
@@ -22,7 +40,7 @@
       <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
       <a href="#watchlist" data-nav="watchlist"><i data-icon="bookmark"></i>Watchlist<span id="nav-count"></span></a>
     </nav>
-    <button class="network" id="source-button" title="View data source"><i data-icon="network"></i>Hyperliquid<span class="network-dot"></span></button>
+    <button class="network wallet-session" id="exit-wallet" type="button" aria-label="Exit wallet session" title="Exit wallet session"><img src="metamask-fox.svg" width="18" height="18" alt=""><span id="wallet-address"></span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button>
   </div></header>
   <main id="content" tabindex="-1">
     <div class="page-head">
@@ -59,5 +77,6 @@
   </main>
   <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>
   <div id="notice" role="status" aria-live="polite"></div>
+  </div>
 </body>
 </html>

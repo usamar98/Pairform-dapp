@@ -4,11 +4,17 @@ Pairform is a read-only dashboard for the 24 largest open Hyperliquid vaults by 
 
 ## Run locally
 
-Open `dist/index.html` in a browser. To serve it over HTTP from this directory, run the command below and visit `http://localhost:8000`.
+Run the command below from this directory, then open `http://localhost:8000` in a browser with MetaMask enabled. Select **Connect wallet** and approve sharing your public account address to enter the dashboard.
 
 ```sh
 python -m http.server 8000 --directory dist
 ```
+
+## Wallet connection
+
+Pairform discovers the MetaMask provider through EIP-6963 or the injected browser provider. It requests public account access only when the visitor selects **Connect wallet**. Refreshing the same tab checks the current account permission again. Exiting the wallet session, losing permission or disconnecting returns the visitor to the entry screen. Wallet addresses stay in memory. The session marker contains no address.
+
+The connection controls the interface of this static app. The bundled vault data is public. Serve the deployed site over HTTPS for use with the extension or the MetaMask mobile browser. The button uses the [official MetaMask fox](https://github.com/MetaMask/metamask-extension/blob/main/app/images/logo/metamask-fox.svg).
 
 ## Data and storage
 
