@@ -16,7 +16,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   let traders = directory();
   const storedList = D.read("watchlist", []);
   const saved = new Set(Array.isArray(storedList) ? storedList.filter(D.validId).map(id => id.toLowerCase()) : []);
-  const pages = ["overview","traders","tokenized-traders","markets","chain","compare","watchlist","tokenize","issuances"];
+  const pages = ["overview","traders","tokenized-traders","reference-contracts","markets","chain","compare","watchlist","tokenize","legacy-studio","issuances"];
   const state = {view:"overview", period:"month", spot:0, page:1, sort:"equity", query:"", pair:[]};
   const pageSize = 6;
   const icons = {
@@ -282,11 +282,11 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     dialogTrader=id;
     const pnl=D.change(v), active=saved.has(id);
     const fields=[["Account equity",money(v.equity)],["24H trading P&L",money(D.change(v,"day"),true)],["30D trading P&L",money(pnl,true)],["30D volume",money(v.volume)]];
-    showModal("TRADER PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><p>Portfolio checked ${esc(new Date(v.asOf).toUTCString())}.</p><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare trader</button><button class="outline" data-reference="${id}">Create linked token</button><button class="outline" data-list-tokens="${id}">View linked tokens</button>${extraProfiles.has(id)?`<button class="outline" data-lookup="${id}" data-refresh="true">Refresh profile</button>`:""}<a href="https://app.hyperliquid.xyz/explorer/address/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
+    showModal("TRADER PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><p>Portfolio checked ${esc(new Date(v.asOf).toUTCString())}.</p><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare trader</button><button class="outline" data-reference="${id}">Open testnet vault</button><button class="outline" data-list-tokens="${id}">View reference contracts</button>${extraProfiles.has(id)?`<button class="outline" data-lookup="${id}" data-refresh="true">Refresh profile</button>`:""}<a href="https://app.hyperliquid.xyz/explorer/address/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
   }
   function methodology() {
     dialogTrader=null;
-    showModal("DATA SOURCE",`<h2>About these figures</h2><p>The featured list contains ${snapshot.traders.length} public wallets selected from Hyperliquid’s leaderboard by 30-day volume when this directory was created. Refresh updates these same wallets. Search a full address to look up another account.</p><p>The chart shows the featured wallet’s account equity. P&amp;L measures the change in its cumulative trading profit. The figures describe the wallet’s activity. Pairform tokens use a trader address as a public reference and confer no rights to its assets or returns.</p><p>Featured portfolios checked ${esc(new Date(snapshot.asOf).toUTCString())}. Saved profiles and your watchlist are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Hyperliquid leaderboard data</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
+    showModal("DATA SOURCE",`<h2>About these figures</h2><p>The featured list contains ${snapshot.traders.length} public wallets selected from Hyperliquid’s leaderboard by 30-day volume when this directory was created. Refresh updates these same wallets. Search a full address to look up another account.</p><p>The chart shows the featured wallet’s account equity. P&amp;L measures the change in its cumulative trading profit. The figures describe the wallet’s activity. Earlier reference tokens record a wallet as metadata. Testnet vault shares track the separate vault’s own assets and trading results.</p><p>Featured portfolios checked ${esc(new Date(snapshot.asOf).toUTCString())}. Saved profiles and your watchlist are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Hyperliquid leaderboard data</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
   }
   function toggleSaved(id) {
     const wasSaved=saved.has(id);
@@ -299,18 +299,20 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   }
   function render() {
     const pageInfo={
-      overview:["Trader discovery","Explore active Hyperliquid wallets and choose a trader to reference in your own token."],
-      traders:["Trader directory","Compare wallet equity, trading profit and volume. Open a profile to create a linked token."],
-      "tokenized-traders":["Tokenized traders","Browse wallets linked to confirmed Pairform tokens. Select a trader to see their profile or open a contract on its network explorer."],
+      overview:["Trader discovery","Research mainnet wallets here, or open Trader vaults to follow an active testnet trader with test USDC."],
+      traders:["Trader directory","Compare wallet equity, trading profit and volume. Open a profile to look up the same address on testnet."],
+      "tokenized-traders":["Tokenized traders","Browse registered trader wallets, open their share contracts and check your testnet balances."],
+      "reference-contracts":["Reference contracts","Explore earlier fixed-supply tokens by trader."],
       markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
       chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
-      tokenize:["Tokenize","Choose a trader wallet, test its linked token, then launch the same design on mainnet."],
+      tokenize:["Trader vaults","Follow a testnet trader, fund a vault with USDC and manage your redeemable shares."],
+      "legacy-studio":["Reference token studio","Issue a fixed-supply reference token. Vault shares are available in Trader vaults."],
       issuances:["My tokens","Revisit the tokens you issued, their trader profiles and their on-chain deployments."],
       compare:["Compare traders","See how two wallets traded over the same day, week and month."],
       watchlist:["Watchlist","Your saved traders, stored in this browser."]
     };
     const [title,intro]=pageInfo[state.view];
-    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",tokenize:"Token studio",issuances:"Token studio"})[state.view] || "Wallet research";
+    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",tokenize:"HyperEVM testnet","tokenized-traders":"HyperEVM testnet","legacy-studio":"Reference tokens",issuances:"Token studio"})[state.view] || "Wallet research";
     document.title=`${title} · Pairform`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
     $("snapshot-time").textContent="Featured · "+stamp();
@@ -319,9 +321,11 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     $("directory").hidden=!["overview","traders","watchlist"].includes(state.view);
     $("markets-view").hidden=state.view!=="markets";
     $("chain-view").hidden=state.view!=="chain";
-    $("studio-view").hidden=state.view!=="tokenize";
+    $("studio-view").hidden=state.view!=="legacy-studio";
+    $("vault-view").hidden=!(state.view==="tokenize" || state.view==="tokenized-traders");
+    $("vault-view").classList.toggle("directory-first",state.view==="tokenized-traders");
     $("issuances-view").hidden=state.view!=="issuances";
-    $("tokenized-view").hidden=state.view!=="tokenized-traders";
+    $("tokenized-view").hidden=state.view!=="reference-contracts";
     document.querySelector(".refresh-group").hidden=!["overview","traders","watchlist","compare"].includes(state.view);
     document.querySelectorAll("nav a").forEach(a=>{const on=a.dataset.nav===state.view;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
     if(state.view==="overview"){renderMetrics();renderChart();renderSpot();}
@@ -329,12 +333,13 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     renderTable();
     workspace.render();
     tokenized.show();
+    vaultUI.show();
   }
   function route() {
     if ($("dashboard").hidden) return;
     const name=location.hash.slice(1);
     if(name==="content"){render();return;}
-    state.view=name==="vaults"?"traders":pages.includes(name)?name:"overview";
+    state.view=!name?"tokenize":name==="vaults"?"traders":pages.includes(name)?name:"overview";
     state.page=1;state.query="";$("search").value="";
     render();
   }
@@ -347,9 +352,9 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     if(b.dataset.listTokens){
       tokenized.filterTrader(b.dataset.listTokens);
       $("dialog").close();
-      location.hash="tokenized-traders";
+      location.hash="reference-contracts";
     }
-    if(b.dataset.reference){studio.setReference(b.dataset.reference);$("dialog").close();location.hash="tokenize";}
+    if(b.dataset.reference){vaultUI.selectTrader(b.dataset.reference);$("dialog").close();location.hash="tokenize";}
     if(b.dataset.compare){state.pair=[b.dataset.compare,traders.find(v=>v.id!==b.dataset.compare)?.id];$("dialog").close();location.hash="compare";}
     if(b.dataset.page){state.page=Number(b.dataset.page);renderTable();$("pagination").querySelector(`[data-page="${state.page}"]`)?.focus({preventScroll:true});}
   });
@@ -377,6 +382,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   });
   const studio=window.PairformStudio.init({esc,notify,resolveTrader});
   const tokenized=window.PairformTokenized.init(esc);
+  const vaultUI=window.PairformVaultUI.init({esc});
   const workspace=window.PairformWorkspace.init({traders:()=>traders,details,lookup,esc,modal:showModal,pages,studio});
   new ResizeObserver(()=>{if(state.view==="overview"){renderChart();terrain();}}).observe($("plot"));
   window.addEventListener("pairform:open",route);

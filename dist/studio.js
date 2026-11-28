@@ -307,7 +307,7 @@
       if(watch){importFromHistory(watch);return;}
       const button=e.target.closest("[data-launch]");
       if(!button || importing || signing || switching)return;
-      $("source-hash").value=button.dataset.launch;setMode(mainnet);location.hash="tokenize";review();
+      $("source-hash").value=button.dataset.launch;setMode(mainnet);location.hash="legacy-studio";review();
     });
     panel.addEventListener("click",async e=>{
       const button=e.target.closest("button");
