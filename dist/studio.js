@@ -1,8 +1,14 @@
 (()=> {
   "use strict";
-  const chainId = "0x3e6";
-  const rpc = "https://rpc.hyperliquid-testnet.xyz/evm";
-  const explorer = "https://testnet.purrsec.com";
+  const testnet = {id:"0x3e6", number:998, name:"HyperEVM testnet", gas:"test HYPE",
+    rpc:"https://rpc.hyperliquid-testnet.xyz/evm", explorer:"https://testnet.purrsec.com"};
+  const mainnet = {id:"0x3e7", number:999, name:"HyperEVM mainnet", gas:"HYPE",
+    rpc:"https://rpc.hyperliquid.xyz/evm", explorer:"https://hyperevmscan.io"};
+  function networkFor(chainId) {
+    if(chainId===undefined || chainId===testnet.id)return testnet;
+    if(chainId===mainnet.id)return mainnet;
+    throw Error("Unsupported deployment network.");
+  }
   const zeroAddress = "0x"+"0".repeat(40);
   const isAddress = s => typeof s==="string" && /^0x[0-9a-f]{40}$/i.test(s);
   const isHash = s => typeof s==="string" && /^0x[0-9a-f]{64}$/i.test(s);
@@ -15,14 +21,14 @@
     if (reference && !isAddress(reference)) throw Error("Enter a 42-character reference address or leave it empty.");
     return {name,symbol,supply,reference:reference||zeroAddress};
   }
-  async function rpcRead(method,params) {
+  async function rpcRead(network,method,params) {
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
     try {
-      const response=await fetch(rpc,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},
+      const response=await fetch(network.rpc,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({id:1,jsonrpc:"2.0",method,params}),signal:controller.signal});
-      if(!response.ok)throw Error("Testnet RPC unavailable");
+      if(!response.ok)throw Error(network.name+" is unavailable. Try again.");
       const result=await response.json();
-      if(result.error)throw Error("Testnet RPC could not complete this request");
+      if(result.error)throw Error(network.name+" could not complete the request. Try again.");
       return result.result;
     } finally { clearTimeout(timer); }
   }
@@ -38,58 +44,131 @@
     });
     return contractLoad;
   }
-  async function switchNetwork(wallet) {
+  async function switchNetwork(wallet,network) {
+    const chainId=network.id;
     try { await wallet.request({method:"wallet_switchEthereumChain",params:[{chainId}]}); }
     catch(error) {
       if(Number(error?.code)!==4902 && Number(error?.data?.originalError?.code)!==4902)throw error;
-      await wallet.request({method:"wallet_addEthereumChain",params:[{chainId,chainName:"HyperEVM Testnet",
-        nativeCurrency:{name:"HYPE",symbol:"HYPE",decimals:18},rpcUrls:[rpc],blockExplorerUrls:[explorer]}]});
+      await wallet.request({method:"wallet_addEthereumChain",params:[{chainId,chainName:network.name,
+        nativeCurrency:{name:"HYPE",symbol:"HYPE",decimals:18},rpcUrls:[network.rpc],blockExplorerUrls:[network.explorer]}]});
       await wallet.request({method:"wallet_switchEthereumChain",params:[{chainId}]});
     }
   }
-  async function sendReviewed(wallet,review) {
+  async function verifiedTest(hash,owner,encoder,read=rpcRead) {
+    if(!isHash(hash))throw Error("Enter the full testnet deployment transaction hash.");
+    hash=hash.toLowerCase();
+    const [tx,receipt]=await Promise.all([
+      read(testnet,"eth_getTransactionByHash",[hash]),read(testnet,"eth_getTransactionReceipt",[hash])
+    ]);
+    if(!tx || !receipt)throw Error("Testnet deployment is missing or pending. Wait for confirmation and try again.");
+    if(receipt.status!=="0x1" || !isAddress(receipt.contractAddress) || tx.to!==null ||
+       tx.hash?.toLowerCase()!==hash || receipt.transactionHash?.toLowerCase()!==hash ||
+       !isHash(tx.blockHash) || tx.blockHash.toLowerCase()!==receipt.blockHash?.toLowerCase())
+      throw Error("This transaction must be a confirmed, successful testnet contract deployment.");
+    if(tx.from?.toLowerCase()!==owner.toLowerCase())throw Error("Connect the wallet that deployed this test token.");
+    try {
+      const token=validate(encoder.decodeDeployment(tx.input));
+      const data=encoder.encode(token.name,token.symbol,token.supply,token.reference);
+      if(data!==tx.input.toLowerCase())throw Error();
+      return {token,data,owner,hash,contract:receipt.contractAddress};
+    }catch{throw Error("This testnet transaction does not deploy a supported Pairform token.");}
+  }
+  async function sendReviewed(wallet,review,stillCurrent=()=>true) {
+    const target=networkFor(review.chainId);
+    if(target===mainnet && (!isHash(review.source?.hash) || review.source.data!==review.data ||
+       review.source.owner!==review.owner))throw Error("Verify the testnet deployment before launching on mainnet.");
     const [network,accounts]=await Promise.all([wallet.request({method:"eth_chainId"}),wallet.request({method:"eth_accounts"})]);
-    if (String(network).toLowerCase()!==chainId) throw Error("Switch to HyperEVM testnet and review the token again.");
+    if (String(network).toLowerCase()!==target.id) throw Error("Switch to "+target.name+" and review the token again.");
     if (!isAddress(accounts?.[0]) || accounts[0].toLowerCase()!==review.owner.toLowerCase() ||
         wallet.account?.toLowerCase()!==review.owner.toLowerCase()) throw Error("The active account changed. Review the token again.");
-    return wallet.request({method:"eth_sendTransaction",params:[{from:review.owner,data:review.data,value:"0x0",chainId}]});
+    if(!stillCurrent())throw Error("Open Tokenize and review the deployment again.");
+    return wallet.request({method:"eth_sendTransaction",params:[{from:review.owner,data:review.data,value:"0x0",chainId:target.id}]});
   }
   function init({esc,notify}) {
     const $=id=>document.getElementById(id);
-    const wallet=window.PairformWallet, form=$("token-form"), panel=$("issue-review");
+    const wallet=window.PairformWallet;
+    const form=$("token-form"), launchForm=$("launch-form"), panel=$("issue-review");
     const memory=new Map();
-    let current=null, version=0, signing=false, polling=false, timer, switching=false;
-    let receiptOffset=0;
+    let mode=testnet, current=null, version=0, signing=false, switching=false;
+    let polling=false, receiptOffset=0, timer;
     const short=s=>s.slice(0,8)+"…"+s.slice(-6);
-    function message(value) { $("issue-status").textContent=value; }
-    function hideReview() {version++;current=null;panel.hidden=true;panel.replaceChildren();}
-    function preview() {
-      hideReview();message("");
-      const name=$("token-name").value.trim(),sym=$("token-symbol").value.trim().toUpperCase(),qty=$("token-supply").value;
-      $("preview-name").textContent=name||"Your token";
-      $("preview-symbol").textContent=sym ? "$"+sym+(/^[1-9]\d{0,12}$/.test(qty)?" · "+Number(qty).toLocaleString("en-US")+" tokens":"") : "Symbol and supply appear here.";
-    }
     const prefix=owner=>"pairform.issuance."+owner.toLowerCase()+".";
+    function message(value) { $("issue-status").textContent=value; }
+    function hideReview() {
+      version++;current=null;panel.hidden=true;panel.replaceChildren();
+    }
+    function renderPreview(token) {
+      const main=mode===mainnet;
+      const name=token?.name ?? (main?"":$("token-name").value.trim());
+      const symbol=token?.symbol ?? (main?"":$("token-symbol").value.trim().toUpperCase());
+      const supply=token?.supply ?? (main?"":$("token-supply").value);
+      $("preview-name").textContent=name || (main?"Mainnet launch":"Your token");
+      $("preview-symbol").textContent=symbol ? "$"+symbol+(/^[1-9]\d{0,12}$/.test(supply)?" · "+Number(supply).toLocaleString("en-US")+" tokens":"")
+        : main?"Verify a testnet deployment to preview the token.":"Symbol and supply appear here.";
+      $("preview-network").textContent=mode.name+" · Chain "+mode.number;
+    }
+    function edit() { hideReview();message("");renderPreview(); }
+    function setMode(target) {
+      mode=target;
+      form.hidden=mode!==testnet;launchForm.hidden=mode!==mainnet;
+      $("mode-testnet").setAttribute("aria-pressed",String(mode===testnet));
+      $("mode-mainnet").setAttribute("aria-pressed",String(mode===mainnet));
+      edit();
+    }
+    function busy() {
+      for(const id of ["studio-review","launch-review","mode-mainnet","mode-testnet","source-hash"])
+        $(id).disabled=signing || switching;
+      if(panel.querySelector("button"))panel.querySelector("button").disabled=signing || switching;
+    }
+    $("mode-testnet").onclick=()=>setMode(testnet);
+    $("mode-mainnet").onclick=()=>setMode(mainnet);
     function save(row) {
-      const key=prefix(row.owner)+row.hash.toLowerCase();
-      memory.set(key,row);
-      try {localStorage.setItem(key,JSON.stringify(row));return true;} catch {return false;}
+      // Keep the original testnet key so pending deployments from earlier releases update in place.
+      const tag=row.chainId===mainnet.id?"999.":"";
+      const key=prefix(row.owner)+tag+row.hash.toLowerCase();
+      try {localStorage.setItem(key,JSON.stringify(row));memory.delete(key);return true;}
+      catch {memory.set(key,row);return false;}
     }
     function entries(owner) {
       const start=prefix(owner), found=new Map();
       try {
         for(let i=0;i<localStorage.length;i++) {
-          const k=localStorage.key(i);
-          if(!k?.startsWith(start))continue;
-          try {const r=JSON.parse(localStorage.getItem(k));found.set(k,r);}catch{}
+          const key=localStorage.key(i);
+          if(!key?.startsWith(start))continue;
+          try {found.set(key,JSON.parse(localStorage.getItem(key)));}catch{}
         }
       } catch {}
-      for(const [k,r] of memory)if(k.startsWith(start))found.set(k,r);
-      return [...found.values()].filter(r=>r&&isHash(r.hash)&&isAddress(r.owner)&&r.owner.toLowerCase()===owner.toLowerCase()&&typeof r.name==="string"&&typeof r.symbol==="string"&&Number.isFinite(r.time)).sort((a,b)=>b.time-a.time);
+      for(const [key,row] of memory)if(key.startsWith(start))found.set(key,row);
+      return [...found.values()].filter(r=>r && (r.chainId===undefined || r.chainId===testnet.id || r.chainId===mainnet.id) &&
+        isHash(r.hash) && isAddress(r.owner) && r.owner.toLowerCase()===owner.toLowerCase() && typeof r.name==="string" &&
+        typeof r.symbol==="string" && Number.isFinite(r.time)).sort((a,b)=>b.time-a.time);
+    }
+    function existingLaunch(rows,hash) {
+      return rows.find(r=>r.chainId===mainnet.id && r.sourceHash===hash && r.state!=="reverted");
+    }
+    function link(network,type,id,label) {
+      return `<a class="inline-link" target="_blank" rel="noopener noreferrer" href="${network.explorer}/${type}/${id}">${label}</a>`;
     }
     function history() {
       const rows=wallet.account?entries(wallet.account):[];
-      $("issue-history").innerHTML=rows.length?`<div class="table-scroll"><table><thead><tr><th>Token</th><th>Token supply</th><th>Status</th><th>Transaction</th><th>Contract</th></tr></thead><tbody>${rows.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small class="sub-cell">${esc(r.symbol)} · ${esc(new Date(r.time).toLocaleDateString())}</small></td><td>${esc(Number(r.supply).toLocaleString("en-US"))}</td><td>${r.state==="confirmed"?"Confirmed":r.state==="reverted"?"Reverted":"Pending"}</td><td><a class="inline-link" target="_blank" rel="noopener noreferrer" href="${explorer}/tx/${r.hash}">${short(r.hash)}</a></td><td>${isAddress(r.contract)?`<a class="inline-link" target="_blank" rel="noopener noreferrer" href="${explorer}/address/${r.contract}">${short(r.contract)}</a>`:"—"}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">Tokens submitted from this wallet in this browser will appear here.</div>';
+      if(!rows.length){
+        $("issue-history").innerHTML='<div class="empty">Tokens submitted from this wallet in this browser will appear here.</div>';return;
+      }
+      const body=rows.map(row=>{
+        const network=networkFor(row.chainId);
+        let action="—";
+        if(network===testnet && row.state==="confirmed"){
+          const launch=existingLaunch(rows,row.hash.toLowerCase());
+          action=launch?link(mainnet,"tx",launch.hash,launch.state==="pending"?"Launch pending":"View launch"):
+            `<button type="button" class="inline-link history-launch" data-launch="${row.hash}">Launch on mainnet</button>`;
+        }
+        if(network===mainnet && isHash(row.sourceHash))action=link(testnet,"tx",row.sourceHash,"View test");
+        return `<tr><td><strong>${esc(row.name)}</strong><small class="sub-cell">${esc(row.symbol)} · ${esc(new Date(row.time).toLocaleDateString())}</small></td>
+          <td>${network===mainnet?"Mainnet":"Testnet"}</td><td>${esc(Number(row.supply).toLocaleString("en-US"))}</td>
+          <td>${row.state==="confirmed"?"Confirmed":row.state==="reverted"?"Reverted":"Pending"}</td><td>${link(network,"tx",row.hash,short(row.hash))}</td>
+          <td>${isAddress(row.contract)?link(network,"address",row.contract,short(row.contract)):"—"}</td><td>${action}</td></tr>`;
+      }).join("");
+      $("issue-history").innerHTML=`<div class="table-scroll"><table><thead><tr><th>Token</th><th>Network</th><th>Supply</th><th>Status</th><th>Transaction</th><th>Contract</th><th>Launch</th></tr></thead><tbody>${body}</tbody></table></div>`;
     }
     async function receipts() {
       clearTimeout(timer);
@@ -98,84 +177,120 @@
       if(!pending.length)return;
       polling=true;
       try {
-        const batchSize=Math.min(pending.length,6);
-        const start=receiptOffset%pending.length;
+        const batchSize=Math.min(pending.length,6), start=receiptOffset%pending.length;
         receiptOffset=start+batchSize;
         for(let i=0;i<batchSize;i++){
-          if(document.hidden || !wallet.account)break;
           const row=pending[(start+i)%pending.length];
-          if(row.owner.toLowerCase()!==wallet.account.toLowerCase())break;
-          try{
-            const receipt=await rpcRead("eth_getTransactionReceipt",[row.hash]);
-            if(!receipt || String(receipt.transactionHash).toLowerCase()!==row.hash.toLowerCase())continue;
-            if(receipt.status==="0x1" && isAddress(receipt.contractAddress)) save({...row,state:"confirmed",contract:receipt.contractAddress});
-            else if(receipt.status==="0x0") save({...row,state:"reverted"});
+          if(document.hidden || wallet.account?.toLowerCase()!==row.owner.toLowerCase())break;
+          try {
+            const receipt=await rpcRead(networkFor(row.chainId),"eth_getTransactionReceipt",[row.hash]);
+            if(receipt?.transactionHash?.toLowerCase()!==row.hash.toLowerCase())continue;
+            if(receipt.status==="0x1" && isAddress(receipt.contractAddress))save({...row,state:"confirmed",contract:receipt.contractAddress});
+            else if(receipt.status==="0x0")save({...row,state:"reverted"});
           }catch{}
         }
-      }finally{polling=false;history();if(wallet.account&&!document.hidden&&!$("dashboard").hidden)timer=setTimeout(receipts,12000);}
+      } finally {
+        polling=false;history();
+        if(wallet.account && !document.hidden && !$("dashboard").hidden)timer=setTimeout(receipts,12000);
+      }
     }
     async function review() {
       if(signing)return;
-      hideReview();message("");
-      const ticket=version;
+      hideReview(); const ticket=version, target=mode, owner=wallet.account;
       try {
-        const token=validate({name:$("token-name").value,symbol:$("token-symbol").value,supply:$("token-supply").value,reference:$("token-reference").value});
-        const owner=wallet.account;
         if(!isAddress(owner))throw Error("Connect your wallet first.");
-        message("Preparing your review…");
-        const [encoder,network]=await Promise.all([loadContract(),wallet.request({method:"eth_chainId"})]);
-        const data=encoder.encode(token.name,token.symbol,token.supply,token.reference);
-        const onTestnet=String(network).toLowerCase()===chainId;
+        const main=target===mainnet;
+        const hash=$("source-hash").value.trim().toLowerCase();
+        if(main && existingLaunch(entries(owner),hash))throw Error("This test already has a mainnet launch in My tokens.");
+        const draft=main?null:validate({name:$("token-name").value,symbol:$("token-symbol").value,supply:$("token-supply").value,reference:$("token-reference").value});
+        message(main?"Verifying the testnet transaction…":"Preparing your review…");
+        const [encoder,chain]=await Promise.all([loadContract(),wallet.request({method:"eth_chainId"})]);
+        const source=main?await verifiedTest(hash,owner,encoder):null;
+        const token=source?.token || draft;
+        const data=source?.data || encoder.encode(token.name,token.symbol,token.supply,token.reference);
         if(ticket!==version || owner!==wallet.account)return;
-        current={...token,owner,data};
-        panel.innerHTML=`<h2>Review issuance</h2><dl><dt>Network</dt><dd>HyperEVM testnet (998)</dd><dt>Token</dt><dd>${esc(token.name)} · ${esc(token.symbol)}</dd><dt>Fixed supply</dt><dd>${Number(token.supply).toLocaleString("en-US")} tokens · 18 decimals</dd><dt>Receives all tokens</dt><dd>${esc(owner)}</dd><dt>Reference wallet</dt><dd>${token.reference===zeroAddress?"None":esc(token.reference)}</dd><dt>Network fee</dt><dd id="fee-estimate">MetaMask displays the final fee in test HYPE.</dd></dl><button type="button" class="tokenize-cta" id="${onTestnet?"issue-send":"issue-switch"}">${onTestnet?"Deploy with MetaMask":"Switch to HyperEVM testnet"}</button>`;
+        const onTarget=String(chain).toLowerCase()===target.id;
+        current={...token,owner,data,source,chainId:target.id};
+        renderPreview(token);
+        panel.innerHTML=`<h2>${main?"Review mainnet launch":"Review testnet deployment"}</h2><dl>
+          <dt>Network</dt><dd>${target.name} (${target.number})</dd>
+          ${source?`<dt>Verified testnet contract</dt><dd>${link(testnet,"address",source.contract,source.contract)}</dd>`:""}
+          <dt>Token</dt><dd>${esc(token.name)} · ${esc(token.symbol)}</dd><dt>Fixed supply</dt><dd>${Number(token.supply).toLocaleString("en-US")} tokens · 18 decimals</dd>
+          <dt>Receives all tokens</dt><dd>${esc(owner)}</dd><dt>Reference wallet</dt><dd>${token.reference===zeroAddress?"None":esc(token.reference)}</dd>
+          <dt>Network fee</dt><dd id="fee-estimate">MetaMask displays the final fee in ${target.gas}.</dd></dl>
+          ${main?'<p class="mainnet-terms">This creates a new mainnet contract. Your wallet pays gas in real HYPE and receives the full supply. Testnet balances stay on testnet.</p>':""}
+          <button type="button" class="tokenize-cta" id="${onTarget?"issue-send":"issue-switch"}">${onTarget?(main?"Launch on mainnet with MetaMask":"Deploy with MetaMask"):"Switch to "+target.name}</button>`;
         panel.hidden=false;message("");panel.scrollIntoView({block:"nearest"});
-        if(onTestnet){
-          try {
-            const [gas,price]=await Promise.all([rpcRead("eth_estimateGas",[{from:owner,data}]),rpcRead("eth_gasPrice",[])]);
-            if(ticket===version && gas && price)$("fee-estimate").textContent="Approximately "+(Number(BigInt(gas)*BigInt(price))/1e18).toLocaleString("en-US",{maximumSignificantDigits:5})+" test HYPE. Confirm the final fee in MetaMask.";
-          }catch{}
-        }
-      }catch(error){if(ticket===version)message(error.message || "Could not prepare your token.");}
+        // Estimation is read-only and uses the target chain even before the wallet switches.
+        Promise.all([rpcRead(target,"eth_estimateGas",[{from:owner,data}]),rpcRead(target,"eth_gasPrice",[])]).then(([gas,price])=>{
+          if(ticket===version && gas && price)$("fee-estimate").textContent="Approximately "+(Number(BigInt(gas)*BigInt(price))/1e18).toLocaleString("en-US",{maximumSignificantDigits:5})+" "+target.gas+". Confirm the final fee in MetaMask.";
+        }).catch(()=>{});
+      } catch(error){if(ticket===version)message(error.message || "Could not prepare your token.");}
     }
-    form.addEventListener("input",preview);
-    $("token-symbol").addEventListener("input",event=>{event.target.value=event.target.value.toUpperCase();});
-    form.addEventListener("submit",e=>{e.preventDefault();review();});
+    form.addEventListener("input",edit);launchForm.addEventListener("input",edit);
+    $("token-symbol").addEventListener("input",e=>{e.target.value=e.target.value.toUpperCase();});
+    for(const f of [form,launchForm])f.addEventListener("submit",e=>{e.preventDefault();review();});
+    $("issue-history").addEventListener("click",e=>{
+      const button=e.target.closest("[data-launch]");
+      if(!button || signing || switching)return;
+      $("source-hash").value=button.dataset.launch;setMode(mainnet);location.hash="tokenize";review();
+    });
     panel.addEventListener("click",async e=>{
-      const b=e.target.closest("button");
-      if(!b || !current || signing || switching)return;
-      if(b.id==="issue-switch"){
-        switching=true;b.disabled=true;
-        try{await switchNetwork(wallet);await review();}catch{message("Network switch was not completed. Select HyperEVM testnet in MetaMask and review again.");}
-        finally{switching=false;b.disabled=false;}
+      const button=e.target.closest("button");
+      if(!button || !current || signing || switching)return;
+      const submitted=current,target=networkFor(current.chainId);
+      if(button.id==="issue-switch"){
+        switching=true;busy();
+        try {
+          await switchNetwork(wallet,target);
+          if(target===mode && wallet.account===submitted.owner && !$("studio-view").hidden)await review();
+        } catch {message("Network switch was not completed. Select "+target.name+" in MetaMask and review again.");}
+        finally {switching=false;busy();}
         return;
       }
-      if(b.id!=="issue-send")return;
-      const submitted=current;
-      signing=true;b.disabled=true;$("studio-review").disabled=true;
-      message("Review the contract deployment in MetaMask.");
+      if(button.id!=="issue-send")return;
+      signing=true;busy();
       try {
-        const hash=await sendReviewed(wallet,submitted);
-        if(!isHash(hash))throw Error("Check MetaMask activity for the transaction hash before retrying.");
-        const stored=save({hash,owner:submitted.owner,name:submitted.name,symbol:submitted.symbol,supply:submitted.supply,time:Date.now(),state:"pending"});
-        hideReview();form.reset();preview();history();receipts();
+        async function submit() {
+          if(submitted.source){
+            if(existingLaunch(entries(submitted.owner),submitted.source.hash))throw Error("This test already has a mainnet launch in My tokens.");
+            const proof=await verifiedTest(submitted.source.hash,submitted.owner,await loadContract());
+            if(proof.data!==submitted.data || proof.contract.toLowerCase()!==submitted.source.contract.toLowerCase())throw Error("The testnet deployment changed. Review it again.");
+          }
+          if(current!==submitted || $("studio-view").hidden)throw Error("Open Tokenize and review the deployment again.");
+          message("Review the "+target.name+" deployment in MetaMask.");
+          const hash=await sendReviewed(wallet,submitted,()=>current===submitted && !$("studio-view").hidden);
+          if(!isHash(hash))throw Error("Check MetaMask activity for the transaction hash before retrying.");
+          return save({hash,owner:submitted.owner,chainId:target.id,name:submitted.name,symbol:submitted.symbol,supply:submitted.supply,
+            reference:submitted.reference,sourceHash:submitted.source?.hash,time:Date.now(),state:"pending"});
+        }
+        let stored;
+        if(submitted.source && navigator.locks){
+          const key="pairform-launch."+submitted.owner.toLowerCase()+"."+submitted.source.hash;
+          stored=await navigator.locks.request(key,{ifAvailable:true},lock=>{
+            if(!lock)throw Error("Another tab is already launching this test.");
+            return submit();
+          });
+        } else stored=await submit();
         if(wallet.account?.toLowerCase()===submitted.owner.toLowerCase()){
-          location.hash="issuances";
-          notify(stored?"Deployment submitted. Waiting for a testnet receipt.":"Submitted. Save the transaction link before closing this tab.");
+          form.reset();launchForm.reset();setMode(testnet);location.hash="issuances";
+          history();receipts();notify(stored?target.name+" deployment submitted. Waiting for confirmation.":"Submitted. Save the transaction link before closing this tab.");
         }
       } catch(error) {
-        const code=Number(error?.code);
-        message(code===4001?"Deployment canceled in MetaMask.":code===-32002?"A MetaMask request is already open.":error?.message||"Check MetaMask activity before retrying.");
-      } finally {signing=false;b.disabled=false;$("studio-review").disabled=false;}
+        if(wallet.account===submitted.owner){
+          const code=Number(error?.code);
+          message(code===4001?"Deployment canceled in MetaMask.":code===-32002?"A MetaMask request is already open.":error?.message || "Check MetaMask activity before retrying.");
+        }
+      } finally {signing=false;busy();}
     });
-    function resetSession() {hideReview();form.reset();preview();clearTimeout(timer);history();}
+    function resetSession() {form.reset();launchForm.reset();setMode(testnet);clearTimeout(timer);history();}
     window.addEventListener("pairform:account",resetSession);
     window.addEventListener("pairform:close",resetSession);
-    window.addEventListener("pairform:network",()=>{hideReview();if(!switching&&!$("studio-view").hidden)message("Network changed. Review the token again.");});
-    window.addEventListener("storage",e=>{if(e.key?.startsWith("pairform.issuance."))history();});
+    window.addEventListener("pairform:network",()=>{hideReview();if(!switching && !$("studio-view").hidden)message("Network changed. Review the deployment again.");});
+    window.addEventListener("storage",e=>{if(e.key?.startsWith("pairform.issuance.")){history();receipts();}});
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)receipts();});
-    preview();
-    return {history,receipts,setReference(id){if(isAddress(id)){$("token-reference").value=id;preview();}}};
+    setMode(testnet);
+    return {history,receipts,setReference(id){if(isAddress(id) && !signing && !switching){$("token-reference").value=id;setMode(testnet);}}};
   }
-  window.PairformStudio={init,validate,sendReviewed};
+  window.PairformStudio={init,validate,verifiedTest,sendReviewed,switchNetwork,networkFor};
 })();

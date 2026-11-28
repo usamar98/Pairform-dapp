@@ -99,6 +99,10 @@
       <div class="table-scroll"><table><thead><tr><th>Block</th><th>Time (UTC)</th><th>Transactions</th><th>Gas used</th><th>Base fee</th></tr></thead><tbody id="block-rows"></tbody></table></div>
     </section>
     <section id="studio-view" hidden>
+      <div class="studio-modes" role="group" aria-label="Deployment stage">
+        <button type="button" id="mode-testnet" aria-pressed="true">Test on testnet</button>
+        <button type="button" id="mode-mainnet" aria-pressed="false">Launch on mainnet</button>
+      </div>
       <div class="studio-grid"><form class="panel studio-form" id="token-form">
         <div class="panel-title"><i data-icon="token"></i><h2>Token details</h2></div>
         <div class="field-pair"><label>Token name<input id="token-name" maxlength="48" value="Pairform Research" required></label><label>Symbol<input id="token-symbol" maxlength="8" pattern="[A-Z][A-Z0-9]{0,7}" value="PAIR" required></label></div>
@@ -106,7 +110,15 @@
         <label>Reference wallet <small>Optional · public metadata</small><input id="token-reference" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
         <p class="form-note">The creating wallet receives the entire supply. A reference address carries no claim on a vault or its trading returns.</p>
         <button class="tokenize-cta" id="studio-review" type="submit">Review token</button>
-      </form><div class="panel issue-preview"><div class="token-art" aria-hidden="true"><span></span><span></span><span></span></div><p class="rail-label">Fixed-supply ERC-20</p><h2 id="preview-name">Your token</h2><p id="preview-symbol">Symbol and supply appear here.</p><div class="issue-network">HyperEVM testnet · Chain 998</div></div></div>
+      </form>
+      <form class="panel studio-form" id="launch-form" hidden>
+        <h2>Launch a tested token</h2>
+        <p class="form-note">Use the deployment transaction from a successful Pairform test with this wallet. The mainnet contract starts with the same fixed supply and token settings.</p>
+        <label>Testnet deployment transaction<input id="source-hash" placeholder="0x…" autocomplete="off" spellcheck="false" pattern="0x[0-9a-fA-F]{64}" maxlength="66" required></label>
+        <p class="form-note">You can also select a confirmed test from <a class="inline-link" href="#issuances">My tokens</a>.</p>
+        <button class="tokenize-cta" id="launch-review" type="submit">Verify test and review launch</button>
+      </form>
+      <div class="panel issue-preview"><div class="token-art" aria-hidden="true"><span></span><span></span><span></span></div><p class="rail-label">Fixed-supply ERC-20</p><h2 id="preview-name">Your token</h2><p id="preview-symbol">Symbol and supply appear here.</p><div class="issue-network" id="preview-network">HyperEVM testnet · Chain 998</div></div></div>
       <div class="panel review-panel" id="issue-review" hidden></div>
       <p id="issue-status" role="status" aria-live="polite"></p>
     </section>

@@ -1,6 +1,6 @@
 # Pairform Vault Analytics
 
-Pairform is a browser-based Hyperliquid research terminal with live market quotes, HyperEVM block activity, vault comparisons, and an independent ERC-20 token studio for HyperEVM testnet. Production serves the static files in `dist/`. No database, API key or server-side signer is required.
+Pairform is a browser-based Hyperliquid research terminal with live market quotes, HyperEVM block activity, vault comparisons, and a testnet-to-mainnet ERC-20 token studio. Production serves the static files in `dist/`. No database, API key or server-side signer is required.
 
 ## Run locally
 
@@ -28,9 +28,11 @@ The ticker and Markets view share a 20-second Hyperliquid perpetuals feed. Chain
 
 ## Token studio
 
-Each issuance deploys a separate fixed-supply ERC-20 on HyperEVM testnet (chain 998). The editable starting design is **Pairform Research (PAIR)** with a fixed supply of **1,000,000 tokens**. Set a name, symbol, whole-token supply, and optional reference wallet before issuance. Review the recipient, network, and fee in the app, then authorize deployment in MetaMask using test HYPE for gas. All units go to the deploying account. The token has 18 decimals, no post-deployment mint function, and no vault backing. The reference wallet is public metadata.
+In **Tokenize → Test on testnet**, choose a name, symbol, whole-token supply, and optional reference wallet. The default is **Pairform Research (PAIR)** with **1,000,000 tokens**. Review and deploy with MetaMask on HyperEVM testnet (chain 998) using test HYPE for gas. All units go to the deploying account. The token has 18 decimals, no post-deployment mint function, and no vault backing. The reference wallet is public metadata.
 
-**My tokens** stores submitted transaction hashes and public issuance metadata for the issuing account in this browser. Confirmation and contract addresses come from on-chain receipts. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
+Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste the testnet deployment transaction hash in **Tokenize → Launch on mainnet**. The issuing wallet can use a hash from an earlier release or a different browser. Pairform reads the transaction and receipt from testnet, verifies the deploying account and Pairform contract template, and recovers the original constructor settings. Review the network, supply, recipient, and fee before approving the new contract on HyperEVM mainnet (chain 999) in MetaMask. Mainnet gas is paid in real HYPE. The new contract issues the original full supply to the deploying wallet. Testnet balances and transfers stay on testnet.
+
+**My tokens** stores each submission in the issuing account’s history in this browser. It tracks receipts on the submission network and links mainnet launches to their test transactions. Earlier history entries are treated as testnet deployments. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
 
 The contract source is in `contracts/PairformToken.sol`. To rebuild the bundled encoder and creation bytecode, run the following commands from the repository root.
 

@@ -72,6 +72,13 @@
 .chain-name,.issue-network {font:.77rem var(--mono); color:var(--mint)}
 .sub-cell {display:block; color:var(--muted); font:.74rem var(--mono); margin-top:3px}
 .studio-grid {display:grid; grid-template-columns:minmax(0,1.55fr) minmax(235px,1fr); gap:16px}
+.studio-modes {display:inline-flex; gap:3px; padding:4px; margin-bottom:16px; border:1px solid var(--line); border-radius:9px; background:var(--panel)}
+.studio-modes button {padding:8px 13px; border-radius:6px; color:var(--muted); font-size:.9rem}
+.studio-modes button[aria-pressed=true] {color:var(--text); background:#354136}
+#mode-mainnet[aria-pressed=true] {background:#513629; color:#ffccac}
+.mainnet-terms {color:var(--accent-text); margin:12px 0 18px; line-height:1.45}
+.studio-form .inline-link,.review-panel .inline-link {text-decoration:underline; text-underline-offset:2px}
+.history-launch {white-space:nowrap}
 .studio-form,.review-panel,.issue-preview {padding:22px}
 .studio-form {display:grid; gap:17px}
 .studio-form label {display:grid; gap:6px; color:var(--text); font-size:.9rem}

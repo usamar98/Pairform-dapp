@@ -256,8 +256,8 @@ window.addEventListener("pairform:open", function initializeDashboard(){
       vaults:["Vault explorer","Find and rank the largest open Hyperliquid vaults."],
       markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
       chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
-      tokenize:["Tokenize","Issue an independent Pairform research token on HyperEVM testnet."],
-      issuances:["My tokens","Testnet deployments submitted by your connected wallet in this browser."],
+      tokenize:["Tokenize","Test your fixed-supply token on HyperEVM, then launch the verified design on mainnet."],
+      issuances:["My tokens","Testnet and mainnet deployments submitted by your connected wallet in this browser."],
       compare:["Compare vaults","Inspect capital, trading results and annualized rates side by side."],
       watchlist:["Watchlist","Your saved vaults, stored in this browser."]
     };

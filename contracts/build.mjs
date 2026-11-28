@@ -6,7 +6,7 @@ import {build} from "esbuild";
 
 const require = createRequire(import.meta.url);
 const contract = "PairformToken.sol";
-const source = readFileSync(new URL(contract, import.meta.url), "utf8");
+const source = readFileSync(new URL(contract, import.meta.url), "utf8").replace(/\r\n/g,"\n");
 const input = {
   language: "Solidity",
   sources: {[contract]: {content:source}},
@@ -26,7 +26,15 @@ const entry = [
   'import {AbiCoder, getAddress} from "ethers";',
   'const bytecode = ' + JSON.stringify("0x"+compiled.evm.bytecode.object) + ';',
   'const types = ' + JSON.stringify(constructor.inputs.map(i=>i.type)) + ';',
-  'export const encode = (name,symbol,wholeSupply,reference) => bytecode + AbiCoder.defaultAbiCoder().encode(types,[name,symbol,BigInt(wholeSupply),getAddress(reference)]).slice(2);'
+  'const coder = AbiCoder.defaultAbiCoder();',
+  'export const encode = (name,symbol,wholeSupply,reference) => bytecode + coder.encode(types,[name,symbol,BigInt(wholeSupply),getAddress(reference)]).slice(2);',
+  'export function decodeDeployment(input) {',
+  '  if (typeof input !== "string" || input.length > bytecode.length + 2048 || !input.toLowerCase().startsWith(bytecode)) throw Error("Unrecognized token template");',
+  '  const [name,symbol,amount,reference] = coder.decode(types, "0x" + input.slice(bytecode.length));',
+  '  const supply = amount.toString();',
+  '  if (encode(name,symbol,supply,reference) !== input.toLowerCase()) throw Error("Invalid creation data");',
+  '  return {name,symbol,supply,reference};',
+  '}'
 ].join("\n");
 await build({
   stdin:{contents:entry, resolveDir:fileURLToPath(new URL(".",import.meta.url)), sourcefile:"pairform-token-encoder.js"},

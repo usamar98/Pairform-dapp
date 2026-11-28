@@ -11,6 +11,20 @@ function load(file, key) {
 const studio=load("studio.js","PairformStudio");
 const feed=load("feed.js","PairformFeed");
 const owner="0x"+"1".repeat(40);
+const testHash="0x"+"a".repeat(64);
+const testContract="0x"+"d".repeat(40);
+const blockHash="0x"+"c".repeat(64);
+const encoder=runInNewContext(readFileSync(new URL("../dist/token-contract.js",import.meta.url),"utf8")+";PairformContract",{TextEncoder,TextDecoder,Uint8Array});
+const data=encoder.encode("Pairform Δ","PAIR","125000",owner);
+const creation={hash:testHash,blockHash,to:null,from:owner,input:data};
+const confirmation={status:"0x1",blockHash,transactionHash:testHash,contractAddress:testContract};
+function rpcFixture(tx,receipt){
+  return async (network,method,params)=>{
+    assert.equal(network.id,"0x3e6");assert.deepEqual([...params],[testHash]);
+    if(method==="eth_getTransactionByHash")return tx;
+    assert.equal(method,"eth_getTransactionReceipt");return receipt;
+  };
+}
 test("token inputs reject invalid supplies and metadata",()=>{
   const base={name:"Research",symbol:"pair",supply:"100",reference:""};
   assert.equal(studio.validate(base).symbol,"PAIR");
@@ -38,4 +52,52 @@ test("quotes retain universe alignment and missing values, block stats come from
   assert.throws(()=>feed.parseMarkets([{},[]]));
   const b=feed.parseBlock({result:{number:"0x2a",timestamp:"0x60",hash:"0x"+"a".repeat(64),transactions:["tx"],gasUsed:"0x10",baseFeePerGas:null}});
   assert.equal(b.number,42);assert.equal(b.count,1);assert.equal(b.baseFee,null);
+});
+
+test("mainnet promotion recovers all settings from the confirmed test even without browser history",async()=>{
+  const proof=await studio.verifiedTest(testHash,owner,encoder,rpcFixture(creation,confirmation));
+  assert.deepEqual({...proof.token},{name:"Pairform Δ",symbol:"PAIR",supply:"125000",reference:owner});
+  assert.equal(proof.data,data);assert.equal(proof.contract,testContract);
+  assert.equal(studio.networkFor(undefined).id,"0x3e6");
+  assert.throws(()=>studio.networkFor("0x1"),/Unsupported/);
+});
+test("a pending, failed, unrelated, or noncanonical test cannot be promoted",async()=>{
+  for(const [tx,receipt] of [[creation,null],[null,confirmation],[creation,{...confirmation,status:"0x0"}],
+    [{...creation,from:testContract},confirmation],[{...creation,to:testContract},confirmation],
+    [{...creation,input:data+"00"},confirmation],[{...creation,input:"0x60ff"},confirmation],
+    [creation,{...confirmation,transactionHash:blockHash}],[creation,{...confirmation,blockHash:testHash}]]){
+    await assert.rejects(studio.verifiedTest(testHash,owner,encoder,rpcFixture(tx,receipt)));
+  }
+});
+test("mainnet submission is bound to the verified data, current review, chain and issuer",async()=>{
+  const proof=await studio.verifiedTest(testHash,owner,encoder,rpcFixture(creation,confirmation));
+  const review={chainId:"0x3e7",owner,data,source:proof};
+  const sends=[];let network="0x3e6",account=owner;
+  const wallet={get account(){return account;},request:async req=>{
+    if(req.method==="eth_chainId")return network;
+    if(req.method==="eth_accounts")return [account];
+    assert.equal(req.method,"eth_sendTransaction");sends.push(req.params[0]);return testHash;
+  }};
+  await assert.rejects(studio.sendReviewed(wallet,review),/mainnet/);
+  network="0x3e7";account=testContract;
+  await assert.rejects(studio.sendReviewed(wallet,review),/account changed/i);
+  account=owner;
+  await assert.rejects(studio.sendReviewed(wallet,{...review,source:null}),/Verify/);
+  await assert.rejects(studio.sendReviewed(wallet,{...review,data:data+"00"}),/Verify/);
+  await assert.rejects(studio.sendReviewed(wallet,review,()=>false),/review/i);
+  assert.equal(sends.length,0);
+  assert.equal(await studio.sendReviewed(wallet,review),testHash);
+  assert.deepEqual({...sends[0]},{from:owner,data,value:"0x0",chainId:"0x3e7"});
+});
+test("adding an unknown mainnet supplies chain 999 metadata and requires a separate deployment action",async()=>{
+  const calls=[];
+  const wallet={request:async req=>{
+    calls.push(req);
+    if(calls.length===1)throw Object.assign(Error("unknown chain"),{code:4902});
+  }};
+  await studio.switchNetwork(wallet,studio.networkFor("0x3e7"));
+  assert.deepEqual(calls.map(r=>r.method),["wallet_switchEthereumChain","wallet_addEthereumChain","wallet_switchEthereumChain"]);
+  const info=calls[1].params[0];
+  assert.equal(info.chainId,"0x3e7");assert.equal(info.rpcUrls[0],"https://rpc.hyperliquid.xyz/evm");
+  assert.equal(info.nativeCurrency.symbol,"HYPE");assert.equal(info.blockExplorerUrls[0],"https://hyperevmscan.io");
 });
