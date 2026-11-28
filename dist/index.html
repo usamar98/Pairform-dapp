@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101211">
+  <meta name="theme-color" content="#141615">
   <meta name="description" content="Explore Hyperliquid vault capital, compare historical performance, and keep a private watchlist in your browser.">
-  <title>Vaultscope · Vault analytics</title>
-  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <title>Pairform · Vault analytics</title>
+  <link rel="icon" href="mark.svg?v=pairform" type="image/svg+xml">
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="snapshot.js"></script>
@@ -16,7 +16,7 @@
 <body>
   <a class="skip" href="#content">Skip to content</a>
   <header class="topbar"><div class="bar-inner">
-    <a class="brand" href="#overview" aria-label="Vaultscope overview"><img src="mark.svg" width="36" height="36" alt="">Vaultscope</a>
+    <a class="brand" href="#overview" aria-label="Pairform overview"><img src="mark.svg?v=pairform" width="36" height="36" alt="">Pairform</a>
     <nav aria-label="Workspace">
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
       <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
@@ -54,7 +54,7 @@
       <div class="table-scroll"><table><thead><tr><th class="rank-col">#</th><th>Vault name</th><th class="number">TVL</th><th class="number">30D P&amp;L</th><th class="number">APR</th><th class="trend-col">30D trend</th><th class="save-col"><span class="sr">Watchlist</span></th></tr></thead><tbody id="vault-rows"></tbody></table></div>
       <div id="empty" class="empty" hidden></div><div class="table-foot"><span id="page-info"></span><div id="pagination"></div></div>
     </section>
-    <footer><span>Vaultscope <b>/</b> Hyperliquid analytics</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
+    <footer><span class="footer-brand"><img src="mark.svg?v=pairform" width="19" height="19" alt="">Pairform <b>/</b> Hyperliquid analytics</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
     <noscript>This dashboard needs JavaScript to display the bundled vault data.</noscript>
   </main>
   <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>

@@ -56,10 +56,10 @@
   function renderMetrics() {
     const count = vaults.length, wins = vaults.filter(v=>D.change(v)>0).length;
     const entries = [
-      ["wallet","Tracked TVL",money(totalCapital()),"Total capital in tracked vaults","#c6f988","#303c29"],
-      ["activity","30D net P&L",money(sum(vaults,v=>D.change(v)),true),"Combined trading profit & loss","#c4a9f2","#363040"],
-      ["layers","Tracked vaults",String(count),"Largest open vaults by TVL","#9bcff1","#273944"],
-      ["target","Profitable vaults",`${wins} <small>/ ${count}</small>`,"Positive P&L over 30 days","#f3bd88","#40352a"]
+      ["wallet","Tracked TVL",money(totalCapital()),"Total capital in tracked vaults","var(--chart-line)","#452f25"],
+      ["activity","30D net P&L",money(sum(vaults,v=>D.change(v)),true),"Combined trading profit & loss","var(--text)","#393c35"],
+      ["layers","Tracked vaults",String(count),"Largest open vaults by TVL","var(--muted)","#323b35"],
+      ["target","Profitable vaults",`${wins} <small>/ ${count}</small>`,"Positive P&L over 30 days","var(--mint)","#2c3f35"]
     ];
     $("metrics").innerHTML = entries.map(([i,label,value,foot,accent,tint])=>`<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(i)}</span>${label}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></article>`).join("");
   }
@@ -83,14 +83,14 @@
     geometry={x,y,x0,x1,y0,y1,w};
     const path=values.map((n,i)=>`${i?"L":"M"}${x(i).toFixed(2)},${y(n).toFixed(2)}`).join(" ");
     const rows=[];
-    for(let n=low;n<=high+step*.001;n+=step) rows.push(`<line x1="${x0}" x2="${x1+4}" y1="${y(n)}" y2="${y(n)}" stroke="#383e38" stroke-dasharray="3 5"/><text x="${w-2}" y="${y(n)+4}" text-anchor="end" class="axis">${money(n)}</text>`);
+    for(let n=low;n<=high+step*.001;n+=step) rows.push(`<line x1="${x0}" x2="${x1+4}" y1="${y(n)}" y2="${y(n)}" stroke="#49544d" stroke-dasharray="3 5"/><text x="${w-2}" y="${y(n)+4}" text-anchor="end" class="axis">${money(n)}</text>`);
     const ticks=w<420?4:6;
     const labels=Array.from({length:ticks},(_,i)=>{
       const k=Math.round(i*(values.length-1)/(ticks-1));
       return `<text x="${x(k)}" y="${h-3}" text-anchor="${i===0?"start":i===ticks-1?"end":"middle"}" class="axis">${(state.period==="day"?hourFmt:dateFmt).format(chartPoints[k][0])}</text>`;
     }).join("");
     const last=values.length-1;
-    plot.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Total tracked capital, ${periodNames[state.period]}, from ${fullMoney.format(values[0])} to ${fullMoney.format(values[last])}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b9f078" stop-opacity=".22"/><stop offset="100%" stop-color="#b9f078" stop-opacity=".015"/></linearGradient></defs>${rows.join("")}<path d="${path} L${x1},${y1} L${x0},${y1} Z" fill="url(#area)"/><path d="${path}" stroke="#c6f988" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x1}" cy="${y(values[last])}" r="6.5" fill="#c6f988" opacity=".15"/><circle cx="${x1}" cy="${y(values[last])}" r="3.2" fill="#c6f988"/>${labels}<g id="cross"></g></svg><div class="chart-tip" hidden></div>`;
+    plot.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Total tracked capital, ${periodNames[state.period]}, from ${fullMoney.format(values[0])} to ${fullMoney.format(values[last])}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-line)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--chart-line)" stop-opacity=".015"/></linearGradient></defs>${rows.join("")}<path d="${path} L${x1},${y1} L${x0},${y1} Z" fill="url(#area)"/><path d="${path}" stroke="var(--chart-line)" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x1}" cy="${y(values[last])}" r="6.5" fill="var(--chart-line)" opacity=".15"/><circle cx="${x1}" cy="${y(values[last])}" r="3.2" fill="var(--chart-line)"/>${labels}<g id="cross"></g></svg><div class="chart-tip" hidden></div>`;
     plot.dataset.index=String(last);
   }
   function inspectChart(index) {
@@ -98,7 +98,7 @@
     const {x,y,y0,y1,w} = geometry;
     const [t,n]=chartPoints[index], plot=$("plot"), tip=plot.querySelector(".chart-tip");
     plot.dataset.index=String(index);
-    $("cross").innerHTML=`<line x1="${x(index)}" x2="${x(index)}" y1="${y0}" y2="${y1}" stroke="#97a98a" stroke-dasharray="3 3"/><circle cx="${x(index)}" cy="${y(n)}" r="4" fill="#c6f988" stroke="#1b2519" stroke-width="2"/>`;
+    $("cross").innerHTML=`<line x1="${x(index)}" x2="${x(index)}" y1="${y0}" y2="${y1}" stroke="#c4b4a9" stroke-dasharray="3 3"/><circle cx="${x(index)}" cy="${y(n)}" r="4" fill="var(--chart-line)" stroke="#241b16" stroke-width="2"/>`;
     tip.innerHTML=`<small>${dateFmt.format(t)} · ${hourFmt.format(t)} UTC</small>${fullMoney.format(n)}`;
     tip.hidden=false;
     tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(index)+10))+"px";
@@ -145,12 +145,12 @@
       const z=-1+j*2/m;
       ctx.beginPath();
       for(let i=0;i<=n;i++){const p=point(-1.4+i*2.8/n,z);if(i===0)ctx.moveTo(...p);else ctx.lineTo(...p);}
-      ctx.lineWidth=j%5===0?1.05:.7;ctx.strokeStyle=`rgba(173,221,122,${.20+(j/m)*.33})`;ctx.stroke();
+      ctx.lineWidth=j%5===0?1.05:.7;ctx.strokeStyle=`rgba(255,115,72,${.20+(j/m)*.33})`;ctx.stroke();
     }
     for(let i=0;i<=n;i++){
       const x=-1.4+i*2.8/n;ctx.beginPath();
       for(let j=0;j<=m;j++){const p=point(x,-1+j*2/m);if(j===0)ctx.moveTo(...p);else ctx.lineTo(...p);}
-      ctx.lineWidth=.65;ctx.strokeStyle="rgba(175,220,128,.33)";ctx.stroke();
+      ctx.lineWidth=.65;ctx.strokeStyle="rgba(255,159,119,.33)";ctx.stroke();
     }
   }
   function renderSpot() {
@@ -163,11 +163,11 @@
     const b=e.target.closest("[data-spot]");if(!b)return;
     state.spot=Number(b.dataset.spot);renderSpot();$("spot-pages").querySelector(`[data-spot="${state.spot}"]`).focus({preventScroll:true});
   });
-  const colors=[["#c6f988","#334227"],["#a5b4fa","#30374f"],["#cfb3f2","#3f334b"],["#f7bc8a","#47392c"],["#89cfdd","#293e45"]];
+  const colors=[["#9a3b1d","#f8d7c5"],["#285d46","#d6e8d9"],["#50574c","#e2e5d9"],["#834727","#efdbc6"],["#384c46","#d5e3dd"]];
   function avatar(v) {
     const index=vaults.indexOf(v),[accent,tint]=colors[index%colors.length];
     const patterns=[
-      '<path d="m3 7 5 9 7-13m-3 11 2 3 7-13" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/>',
+      '<path d="M4 17V9h3v8zm5 0V5h3v12zm5 0V2h3v15z" fill="currentColor"/>',
       '<path d="m3 15 4-7 4 6 4-10 5 11-5-3-4 7-5-6z" fill="currentColor"/>',
       '<path d="m11 2 8 9-8 9-8-9z M11 6l-4 5 4 5 4-5z" fill="currentColor" fill-rule="evenodd"/>',
       '<path d="M4 17V9l4-4v12zm6 0V7l4-4v14zm6 0v-5l4-4v9z" fill="currentColor"/>',
@@ -237,7 +237,7 @@
   }
   function methodology() {
     dialogVault=null;
-    showModal("DATA SOURCE",`<h2>About these figures</h2><p>Vaultscope tracks the ${vaults.length} largest open Hyperliquid vaults by total value locked (TVL). Child vaults are excluded to avoid counting their parent’s capital twice.</p><p>The chart adds up the current group’s historical account values at common UTC times. Deposits, withdrawals and trading gains all affect TVL. P&L comes from each vault’s trading history. APR is the annualized rate reported by Hyperliquid.</p><p>This snapshot was retrieved on ${esc(new Date(snapshot.asOf).toUTCString())}. Refresh data requests a new snapshot directly from Hyperliquid. Your watchlist and last successful refresh are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Vault statistics feed</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
+    showModal("DATA SOURCE",`<h2>About these figures</h2><p>Pairform tracks the ${vaults.length} largest open Hyperliquid vaults by total value locked (TVL). Child vaults are excluded to avoid counting their parent’s capital twice.</p><p>The chart adds up the current group’s historical account values at common UTC times. Deposits, withdrawals and trading gains all affect TVL. P&L comes from each vault’s trading history. APR is the annualized rate reported by Hyperliquid.</p><p>This snapshot was retrieved on ${esc(new Date(snapshot.asOf).toUTCString())}. Refresh data requests a new snapshot directly from Hyperliquid. Your watchlist and last successful refresh are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Vault statistics feed</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
   }
   function toggleSaved(id) {
     const wasSaved=saved.has(id);
@@ -255,7 +255,7 @@
       watchlist:["Watchlist","Your saved vaults, stored in this browser."]
     };
     const [title,intro]=pageInfo[state.view];
-    document.title=`${title} · Vaultscope`;
+    document.title=`${title} · Pairform`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
     $("snapshot-time").textContent="Snapshot "+stamp();
     $("overview").hidden=state.view!=="overview";$("comparison").hidden=state.view!=="compare";$("directory").hidden=state.view==="compare";

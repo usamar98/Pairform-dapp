@@ -1,6 +1,6 @@
-# Vaultscope
+# Pairform Vault Analytics
 
-Vaultscope is a read-only dashboard for the 24 largest open Hyperliquid vaults by total value locked. It runs entirely in the browser with plain HTML, CSS and JavaScript.
+Pairform is a read-only dashboard for the 24 largest open Hyperliquid vaults by total value locked. It runs entirely in the browser with plain HTML, CSS and JavaScript.
 
 ## Run locally
 
