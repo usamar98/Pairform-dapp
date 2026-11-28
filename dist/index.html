@@ -125,6 +125,8 @@
         <label>Testnet trader wallet<input id="vault-trader" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
         <div class="dialog-actions"><button type="button" class="outline" id="vault-recent">Recent testnet traders</button><button type="button" class="tokenize-cta" id="vault-open">Open trader vault</button><button class="outline" type="button" id="vault-refresh">Refresh</button></div>
         <div id="vault-suggestions" class="dialog-actions"></div>
+        <p class="form-note">The hosted keeper checks registered vaults about every five minutes. Once the creator funds the vault’s HyperCore trading account, it can follow the trader while this page is closed. <a class="inline-link" href="https://github.com/usamar98/Pairform-dapp/actions/workflows/testnet-vault-keeper.yml" target="_blank" rel="noopener noreferrer">View keeper runs</a></p>
+        <p class="form-note" id="keeper-gas" data-address="0xe86dF8f650C069f8418ca9B67c7544Ab11F33e05"></p>
         <p id="vault-status" role="status" aria-live="polite"></p>
         <div id="vault-setup"></div>
         <div id="vault-review" aria-live="polite"></div>
@@ -139,7 +141,8 @@
         <p id="vault-addresses" class="form-note"></p>
         <button type="button" class="outline" id="vault-import">Add shares to MetaMask</button>
         <label>Test USDC<input id="vault-usdc" inputmode="decimal" placeholder="0.00"></label>
-        <div class="dialog-actions"><button class="outline" data-vault-act="approve">Approve amount</button><button class="tokenize-cta" data-vault-act="deposit">Deposit USDC</button></div>
+        <div class="dialog-actions"><button class="outline" data-vault-act="approve">Approve amount</button><button class="tokenize-cta" data-vault-act="deposit">Deposit USDC</button><button class="outline" data-vault-act="allocate" id="vault-fund-core" hidden>Fund trading account</button></div>
+        <p class="form-note" id="vault-funding-note"></p>
         <label>Vault shares<input id="vault-shares" inputmode="decimal" placeholder="0.00"></label>
         <div class="dialog-actions"><button class="outline" data-vault-act="redeem">Redeem shares</button><button class="outline" data-vault-act="queue">Queue redemption</button></div>
         <p class="form-note">A direct deposit or redemption allows a 0.5% change from the quote. You can cancel a queued exit until it settles. After settlement, claim your USDC below.</p>
@@ -148,10 +151,10 @@
         <label>Redemption request number<input id="vault-exit-id" inputmode="numeric" placeholder="0"></label>
         <button type="button" class="outline" data-vault-act="cancel">Cancel my queued exit</button>
         <details><summary>Mirror and settlement controls</summary>
-          <p class="form-note">The vault follows positions on the default testnet perpetuals exchange. A keeper or wallet submits each adjustment. Core may partially fill or reject an order. A queue that exceeds available cash changes the target to zero.</p>
+          <p class="form-note">The keeper submits eligible position changes on the default testnet perpetuals exchange. You can also sync a market here. Core may partially fill or reject an order. A queue that exceeds available cash changes the target to zero.</p>
           <label>Perpetual market<select id="vault-market"></select></label>
           <p id="vault-position" class="form-note"></p>
-          <div class="dialog-actions"><button class="outline" data-vault-act="sync">Sync position</button><button class="outline" data-vault-act="allocate">Move entered USDC to Core</button><button class="outline" data-vault-act="recall">Return available collateral</button><button class="outline" data-vault-act="confirm">Confirm transfer arrival</button><button class="outline" data-vault-act="retry">Retry unsettled return</button><button class="outline" data-vault-act="settle">Settle next exit</button></div>
+          <div class="dialog-actions"><button class="outline" data-vault-act="sync">Sync position</button><button class="outline" data-vault-act="recall">Return available collateral</button><button class="outline" data-vault-act="confirm">Confirm transfer arrival</button><button class="outline" data-vault-act="retry">Retry unsettled return</button><button class="outline" data-vault-act="settle">Settle next exit</button></div>
           <p class="form-note">The creator allocates idle USDC. A return needs flat positions and test HYPE in the vault’s HyperCore spot account for bridge gas. Confirm each movement before sending the next leg.</p>
         </details>
       </section>

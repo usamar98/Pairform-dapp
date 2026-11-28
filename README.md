@@ -8,22 +8,28 @@ Open **Trader vaults**. The first user can install the common factory through Me
 
 1. Choose a wallet from **Recent testnet traders** or enter a testnet address. Review creation and confirm in MetaMask. The creator becomes the allocator.
 2. Approve an amount of chain-998 USDC, then deposit. The opening rate is one share per USDC. Subsequent deposits and redemptions use net assets and outstanding supply with virtual assets/shares for rounding protection. Shares have 12 decimals and test USDC has six.
-3. The allocator moves idle USDC into the vault’s own HyperCore perp account through Circle’s deposit wallet. Confirm the observed credit. Anyone can sync an eligible perpetual market. The contract reads the trader’s signed position, scales it to the vault’s funded Core equity and submits an IOC limit order through CoreWriter. The target gross exposure is scaled down when the trader exceeds 1x. Venue minimums, latency, available collateral and partial fills affect tracking.
+3. The creator enters at least 10 available test USDC and selects **Fund trading account**. This moves the amount into the vault’s HyperCore perp account through Circle’s deposit wallet. The hosted keeper confirms the credit and checks for trader position changes even with the app closed. The contract scales the trader’s signed position to the vault’s Core equity and submits an IOC limit order through CoreWriter. The target gross exposure is scaled down when the trader exceeds 1x. Venue minimums, latency, available collateral and partial fills affect tracking.
 4. Redeem against available EVM cash, or queue shares. Queued shares stay exposed to vault P&L until settlement and can be cancelled. If available cash cannot cover the queue, mirror targets change to zero. Once positions are flat, return withdrawable USDC to Core spot and then to the vault on HyperEVM. Confirm each credit before the next leg. Core-to-EVM transfers require test HYPE in the vault’s Core spot account for gas. Anyone can select **Settle next exit** to set aside the payout for its holder. The holder selects **Claim settled USDC** to receive it in their wallet.
 
 NAV includes EVM USDC, Core spot USDC and signed default-perp account equity. Deposits and payouts pause while a cross-layer transfer is awaiting its destination balance. The contract does not let the allocator edit NAV, select a payout address or pass arbitrary orders. This build targets the default USDC perpetual market on testnet. A mainnet trader’s positions are separate from their testnet account.
 
-### Running a mirror keeper
+### Automatic testnet mirroring
 
-Market changes need a transaction. The browser exposes manual sync and settlement, and a local keeper can follow an active vault. From the repository root:
+The hosted keeper discovers new vaults from the verified factory on chain 998. GitHub Actions schedules a scan every five minutes and may delay runs. The keeper checks markets held by either account so it can also close positions the trader has exited. Each order is a sampled adjustment to the current position. A trade that opens and closes between scans can be missed. Run times and transaction hashes appear in the [keeper history](https://github.com/usamar98/Pairform-dapp/actions/workflows/testnet-vault-keeper.yml).
+
+The dedicated gas wallet is `0xe86dF8f650C069f8418ca9B67c7544Ab11F33e05`. Fund this address with **test HYPE on HyperEVM chain 998** before the first adjustment and replenish it as needed. The app shows its on-chain balance. Test USDC belongs in the vault. The signer lives in the main-only GitHub Actions environment `pairform-testnet-keeper` under `PAIRFORM_TESTNET_KEEPER_KEY`. The Vercel frontend reads public chain state.
+
+Each run checks the chain, factory, registered trader/vault pair and pending signer nonce. It simulates calls before submitting, waits for receipts and rotates the scan order. A pass allows up to three market adjustments per vault and 24 transactions in total. The keeper also confirms transfers, retries eligible returns and processes queued exits. The creator controls the initial collateral allocation and holders claim their settled USDC. Use **Run workflow** for an on-demand scan. GitHub can pause scheduled workflows after 60 days of public repository inactivity. [GitHub scheduling behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+For local inspection, run these commands from the repository root.
 
 ```sh
 npm ci --include=dev --prefix contracts
-node contracts/keeper-testnet.mjs TRADER_ADDRESS
-node contracts/keeper-testnet.mjs TRADER_ADDRESS --watch --execute
+node contracts/keeper-testnet.mjs --all
+node contracts/keeper-testnet.mjs TRADER_ADDRESS --watch
 ```
 
-The first command using the keeper only inspects executable actions. For signed operation set `PAIRFORM_TESTNET_KEEPER_KEY` in the keeper process environment using a dedicated wallet with test HYPE. The keeper verifies chain 998 and the shared factory, observes both accounts, and waits for each receipt. It cannot allocate deposits. It may service a queue or a confirmed bridge movement. Running the website alone does not keep an operator online.
+Local scans are read-only by default. For a separately operated signer, set `PAIRFORM_TESTNET_KEEPER_KEY` in its local process environment and add `--execute`. The local `--watch` option repeats scans after 30 seconds.
 
 ### Verifying the protocol
 

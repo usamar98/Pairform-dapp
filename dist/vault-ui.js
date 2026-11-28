@@ -66,6 +66,15 @@
     const f=(name,args)=>call(p.factoryAddress,p.factory,name,args);
     const v=(address,name,args)=>call(address,p.vault,name,args);
     function resetReview(){reviewVersion++;review=null;$("vault-review").replaceChildren();}
+    async function keeperGas(ticket){
+      const field=$("keeper-gas"), address=field.dataset.address;
+      try{
+        const balance=BigInt(await read("eth_getBalance",[address,"latest"]));
+        if(ticket!==revision)return;
+        const label=balance===0n?"Waiting for keeper gas.":"Keeper gas balance: "+Number(amount(balance,18)).toLocaleString("en-US",{maximumSignificantDigits:5})+" test HYPE.";
+        field.textContent=label+" Testnet gas wallet: "+address;
+      }catch{if(ticket===revision)field.textContent="Keeper gas balance unavailable.";}
+    }
     async function factoryReady(){
       const code=await read("eth_getCode",[p.factoryAddress,"latest"]);
       if(code==="0x")return false;
@@ -93,19 +102,24 @@
       }catch{if(ticket===revision)$("vault-position").textContent="Testnet positions are temporarily unavailable.";}
     }
     async function details(address,ticket) {
-      const [symbol,supply,shares,move,cash,creator,queued,count,head,claimable,walletCash]=await Promise.all([
+      const [symbol,supply,shares,move,cash,creator,queued,count,head,claimable,walletCash,margin]=await Promise.all([
         v(address,"symbol"),v(address,"totalSupply"),v(address,"balanceOf",[wallet.account]),v(address,"movement"),
         v(address,"freeCash"),v(address,"operator"),v(address,"queuedShares"),v(address,"exitCount"),v(address,"head"),v(address,"claimable",[wallet.account]),
-        call(p.collateral,p.usdc,"balanceOf",[wallet.account])
+        call(p.collateral,p.usdc,"balanceOf",[wallet.account]),v(address,"margin",[address])
       ]);
       let nav,first;
       if(move===0n)nav=await v(address,"totalAssets");
       if(head<count)first=await v(address,"exits",[head]);
       if(ticket!==revision)return;
       $("vault-details").hidden=false;$("vault-name").textContent=symbol+" · Vault shares";
+      const allocator=creator.toLowerCase()===wallet.account.toLowerCase();
+      $("vault-fund-core").hidden=!allocator;
+      $("vault-funding-note").textContent=move!==0n?"The keeper checks for arrival of the pending transfer.":
+        allocator?"To start mirroring, enter at least 10 available test USDC and select Fund trading account. The keeper checks positions after the funds arrive.":
+        "The vault creator funds its trading account from available deposits. The keeper then checks for eligible trades.";
       const values=[["Net assets",nav===undefined?"Pending transfer":money(nav)+" USDC"],
         ["NAV per share",nav===undefined?"Pending":supply===0n?"Opening at 1 USDC":(Number(amount(nav))/Number(amount(supply,12))).toLocaleString("en-US",{maximumFractionDigits:6})+" USDC"],
-        ["Your shares",amount(shares,12)],["Available EVM cash",money(cash)+" USDC"],["Your test USDC",money(walletCash)]];
+        ["Your shares",amount(shares,12)],["Available EVM cash",money(cash)+" USDC"],["Your test USDC",money(walletCash)],["Core trading equity",money(margin[0])+" USDC"]];
       $("vault-values").innerHTML=values.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${esc(value)}</strong></div>`).join("");
       $("vault-addresses").innerHTML=`Trader ${esc(selected)} · <a class="inline-link" href="${window.PairformStudio.contractUrl(chain,address)}" target="_blank" rel="noopener noreferrer">Open share contract ${short(address)}</a><br>Allocator ${esc(creator)} · ${["Transfers settled","USDC moving to Core perps","USDC moving to Core spot","USDC returning to EVM"][Number(move)]}`;
       $("vault-queue").textContent="Your settled USDC: "+amount(claimable)+" · Queued shares: "+amount(queued,12)+(first?" · Next request #"+head+" · "+short(first[0])+" · "+amount(first[1],12)+" shares":"");
@@ -133,6 +147,8 @@
       status("Reading HyperEVM testnet…");
       try{
         p=await protocol();
+        if(ticket!==revision)return;
+        void keeperGas(ticket);
         const ready=await factoryReady();
         if(ticket!==revision)return;
         if(!ready){

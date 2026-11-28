@@ -152,6 +152,6 @@
 #vault-view {display:grid; gap:16px}
 #vault-view.directory-first [aria-label="Vault directory"] {order:-1}
 #vault-view [id="vault-review"]:empty, #vault-setup:empty, #vault-suggestions:empty {display:none}
-#vault-status, #vault-addresses, #vault-review {overflow-wrap:anywhere}
+#vault-status, #vault-addresses, #vault-review, #keeper-gas {overflow-wrap:anywhere}
 #vault-details details[open] > * + * {margin-top:12px}
 #vault-details select {max-width:100%; padding:8px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px}

@@ -1,0 +1,35 @@
+name: Testnet vault keeper
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pairform-testnet-keeper
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    if: github.repository == 'usamar98/Pairform-dapp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pairform-testnet-keeper
+      deployment: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --prefix contracts --ignore-scripts --no-audit --no-fund
+      - name: Follow registered testnet vaults
+        env:
+          PAIRFORM_TESTNET_KEEPER_KEY: ${{ secrets.PAIRFORM_TESTNET_KEEPER_KEY }}
+          PAIRFORM_TESTNET_KEEPER_ADDRESS: '0xe86dF8f650C069f8418ca9B67c7544Ab11F33e05'
+        run: node contracts/keeper-testnet.mjs --all --execute

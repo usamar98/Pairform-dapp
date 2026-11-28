@@ -9,6 +9,7 @@ import {Block} from "@ethereumjs/block";
 import {Address,bytesToHex,hexToBytes} from "@ethereumjs/util";
 import {Interface,AbiCoder,ZeroAddress} from "ethers";
 import solc from "solc";
+import {runPass} from "./keeper-testnet.mjs";
 
 const p=runInNewContext(readFileSync(new URL("../dist/vault-protocol.js",import.meta.url),"utf8")+";PairformProtocol",{TextEncoder,TextDecoder,Uint8Array});
 const trader="0x2222222222222222222222222222222222222222", alice="0x1111111111111111111111111111111111111111", bob="0x4444444444444444444444444444444444444444";
@@ -69,7 +70,7 @@ async function fixture(id=998){
   const v=(fn,args=[],from=alice)=>call(vault,p.vault,fn,args,from);
   const mint=(to,n)=>call(p.collateral,cash,"mint",[to,n]);
   const deposit=async(user,n)=>{await mint(user,n);await call(p.collateral,cash,"approve",[vault,n],user);return v("deposit",[n,0],user);};
-  return {v,call,factory,vault,margin,spot,withdraw,position,mint,deposit,wr,tick:n=>{timestamp+=BigInt(n);}};
+  return {v,call,factory,vault,margin,spot,withdraw,position,mint,deposit,wr,vm,tick:n=>{timestamp+=BigInt(n);}};
 }
 test("testnet factory registers one vault per active trader and refuses chain 999",async()=>{
   const t=await fixture();
@@ -79,6 +80,51 @@ test("testnet factory registers one vault per active trader and refuses chain 99
   await assert.rejects(t.call(t.factory,p.factory,"create",[ZeroAddress,p.vaultCode]));
   await assert.rejects(t.call(t.factory,p.factory,"create",[bob,"0x1234"]));
   await assert.rejects(fixture(999));
+});
+test("registry keeper confirms funding and submits both entry and exit orders through the compiled vault",async()=>{
+  const t=await fixture();
+  await t.deposit(alice,100000000n);
+  await t.v("allocate",[100000000n]);
+  await t.margin(t.vault,100000000);
+  let leaderOpen=true;
+  const reg=name=>(...args)=>t.call(t.factory,p.factory,name,args);
+  const adapter={interface:p.vault};
+  for(const name of ["trader","movement","movementArrived","exitNeedsCollateral","head","exitCount","margin","position","targetPosition"]){
+    adapter[name]=(...args)=>t.v(name,args);
+  }
+  for(const name of ["confirmMovement","syncMarket"]){
+    const method=async(...args)=>{
+      assert.equal(args.pop().chainId,998);
+      await t.v(name,args,bob);
+      return {hash:"0x01",wait:async()=>({status:1})};
+    };
+    method.staticCall=async(...args)=>{
+      const {from}=args.pop();
+      await t.vm.stateManager.checkpoint();
+      try{return await t.v(name,args,from);}finally{await t.vm.stateManager.revert();}
+    };
+    adapter[name]=method;
+  }
+  const options={epoch:0,log:()=>{},signer:{address:bob},
+    provider:{send:()=>"0x3e6",getBalance:()=>10n**18n,getTransactionCount:()=>0,
+      getCode:async()=>bytesToHex(await t.vm.stateManager.getContractCode(Address.fromString(t.factory)))},
+    factory:{vaultFor:reg("vaultFor"),vaults:reg("vaults"),count:reg("count")},vaultAt:()=>adapter,
+    getInfo:async body=>body.type==="metaAndAssetCtxs"
+      ? [{universe:[{name:"BTC",szDecimals:5}]},[{markPx:"60000"}]]
+      : {assetPositions:((body.user===trader)===leaderOpen)?[{position:{coin:"BTC"}}]:[]}};
+  await runPass(options);
+  assert.equal(await t.v("movement"),0n);
+  const order=async()=>coder.decode(["uint32","bool","uint64","uint64","bool","uint8","uint128"],
+    "0x"+(await t.call(writer,t.wr,"last")).slice(10));
+  await runPass(options);
+  const entry=await order();
+  assert.equal(entry[1],true);assert.equal(entry[3],100000n);
+  // The venue reports a fill, then the leader exits the market before the next scan.
+  leaderOpen=false;t.tick(100);
+  await t.position(t.vault,100);await t.position(trader,0);await t.margin(t.vault,100000000,60000000);
+  await runPass(options);
+  const close=await order();
+  assert.equal(close[1],false);assert.equal(close[3],100000n);assert.equal(close[4],true);
 });
 test("share prices track actual cash, gains and losses, and redemptions pay holders",async()=>{
   const t=await fixture();const initial=await t.deposit(alice,100000000n);
