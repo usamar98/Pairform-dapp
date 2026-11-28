@@ -34,6 +34,8 @@ Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste 
 
 **My tokens** stores each submission in the issuing account’s history in this browser. It tracks receipts on the submission network and links mainnet launches to their test transactions. Earlier history entries are treated as testnet deployments. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
 
+Select **Add to MetaMask** beside a confirmed token in **My tokens**. Approve the network switch if prompted, then confirm the token import to see your balance in MetaMask on that HyperEVM network. Importing a token is free.
+
 The contract source is in `contracts/PairformToken.sol`. To rebuild the bundled encoder and creation bytecode, run the following commands from the repository root.
 
 ```sh

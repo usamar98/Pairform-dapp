@@ -101,3 +101,50 @@ test("adding an unknown mainnet supplies chain 999 metadata and requires a separ
   assert.equal(info.chainId,"0x3e7");assert.equal(info.rpcUrls[0],"https://rpc.hyperliquid.xyz/evm");
   assert.equal(info.nativeCurrency.symbol,"HYPE");assert.equal(info.blockExplorerUrls[0],"https://hyperevmscan.io");
 });
+
+const confirmedToken={owner,contract:testContract,symbol:"PAIR",state:"confirmed"};
+function importWallet(chain,{switchTo,watchResult=true,switchError}={}) {
+  const calls=[];
+  const wallet={account:owner,async request({method,params}) {
+    calls.push({method,params});
+    if(method==="eth_chainId")return chain;
+    if(method==="wallet_switchEthereumChain"){
+      if(switchError)throw switchError;
+      chain=switchTo ?? params[0].chainId;return null;
+    }
+    assert.equal(method,"wallet_watchAsset");return watchResult;
+  }};
+  return {wallet,calls};
+}
+test("MetaMask imports the confirmed contract on its deployment chain, including legacy testnet rows",async()=>{
+  for(const chainId of [undefined,"0x3e6","0x3e7"]){
+    const target=chainId ?? "0x3e6";
+    const {wallet,calls}=importWallet(target);
+    assert.equal(await studio.watchToken(wallet,{...confirmedToken,chainId}),true);
+    assert.deepEqual(calls.map(c=>c.method),["eth_chainId","wallet_watchAsset"]);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[1].params)),{type:"ERC20",options:{address:testContract,symbol:"PAIR",decimals:18}});
+  }
+});
+test("token import waits for the requested network, handles cancellation, and is retryable",async()=>{
+  const mainnetToken={...confirmedToken,chainId:"0x3e7"};
+  const {wallet,calls}=importWallet("0x3e6",{watchResult:false});
+  assert.equal(await studio.watchToken(wallet,mainnetToken),false);
+  assert.deepEqual(calls.map(c=>c.method),["eth_chainId","wallet_switchEthereumChain","eth_chainId","wallet_watchAsset"]);
+  assert.equal(calls[1].params[0].chainId,"0x3e7");
+  for(const options of [{switchTo:"0x1"},{switchError:Object.assign(Error("user canceled"),{code:4001})}]){
+    const attempt=importWallet("0x3e6",options);
+    await assert.rejects(studio.watchToken(attempt.wallet,mainnetToken));
+    assert.ok(!attempt.calls.some(c=>c.method==="wallet_watchAsset"));
+  }
+});
+test("incomplete deployments, invalid addresses and expired wallet sessions cannot trigger an import",async()=>{
+  for(const change of [{state:"pending"},{state:"reverted"},{contract:null},{contract:"0x"+"0".repeat(40)},{owner:testContract},{chainId:"0x1"}]){
+    const {wallet,calls}=importWallet("0x3e6");
+    await assert.rejects(studio.watchToken(wallet,{...confirmedToken,...change}));
+    assert.equal(calls.length,0);
+  }
+  const {wallet,calls}=importWallet("0x3e6");
+  let current=true;
+  await assert.rejects(studio.watchToken(wallet,confirmedToken,()=>{const previous=current;current=false;return previous;}));
+  assert.ok(!calls.some(c=>c.method==="wallet_watchAsset"));
+});

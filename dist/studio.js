@@ -54,6 +54,30 @@
       await wallet.request({method:"wallet_switchEthereumChain",params:[{chainId}]});
     }
   }
+  function canImportToken(row) {
+    return row?.state==="confirmed" && isAddress(row.contract) && row.contract.toLowerCase()!==zeroAddress &&
+      typeof row.symbol==="string" && /^[A-Z][A-Z0-9]{0,7}$/.test(row.symbol);
+  }
+  async function watchToken(wallet,row,stillCurrent=()=>true) {
+    if(!canImportToken(row))throw Error("Wait for a confirmed contract before importing this token.");
+    const target=networkFor(row.chainId);
+    function checkSession() {
+      if(!stillCurrent() || !isAddress(wallet.account) || wallet.account.toLowerCase()!==row.owner.toLowerCase())
+        throw Error("Reopen My tokens with the deploying account and try again.");
+    }
+    checkSession();
+    let chain=await wallet.request({method:"eth_chainId"});
+    if(String(chain).toLowerCase()!==target.id){
+      checkSession();
+      await switchNetwork(wallet,target);
+      chain=await wallet.request({method:"eth_chainId"});
+    }
+    if(String(chain).toLowerCase()!==target.id)throw Error("Select "+target.name+" in MetaMask and try again.");
+    checkSession();
+    return wallet.request({method:"wallet_watchAsset",params:{
+      type:"ERC20",options:{address:row.contract,symbol:row.symbol,decimals:18}
+    }});
+  }
   async function verifiedTest(hash,owner,encoder,read=rpcRead) {
     if(!isHash(hash))throw Error("Enter the full testnet deployment transaction hash.");
     hash=hash.toLowerCase();
@@ -91,6 +115,7 @@
     const memory=new Map();
     let mode=testnet, current=null, version=0, signing=false, switching=false;
     let polling=false, receiptOffset=0, timer;
+    let importing=null;
     const short=s=>s.slice(0,8)+"…"+s.slice(-6);
     const prefix=owner=>"pairform.issuance."+owner.toLowerCase()+".";
     function message(value) { $("issue-status").textContent=value; }
@@ -163,7 +188,9 @@
             `<button type="button" class="inline-link history-launch" data-launch="${row.hash}">Launch on mainnet</button>`;
         }
         if(network===mainnet && isHash(row.sourceHash))action=link(testnet,"tx",row.sourceHash,"View test");
-        return `<tr><td><strong>${esc(row.name)}</strong><small class="sub-cell">${esc(row.symbol)} · ${esc(new Date(row.time).toLocaleDateString())}</small></td>
+        const importButton=canImportToken(row)?`<button type="button" class="watch-token" data-watch="${row.hash}" data-chain="${network.id}"
+          aria-label="Add to MetaMask (${esc(row.symbol)}, ${network.name})" ${importing?"disabled":""}><img src="metamask-fox.svg" width="15" height="15" alt="">Add to MetaMask</button>`:"";
+        return `<tr><td><strong>${esc(row.name)}</strong><small class="sub-cell">${esc(row.symbol)} · ${esc(new Date(row.time).toLocaleDateString())}</small>${importButton}</td>
           <td>${network===mainnet?"Mainnet":"Testnet"}</td><td>${esc(Number(row.supply).toLocaleString("en-US"))}</td>
           <td>${row.state==="confirmed"?"Confirmed":row.state==="reverted"?"Reverted":"Pending"}</td><td>${link(network,"tx",row.hash,short(row.hash))}</td>
           <td>${isAddress(row.contract)?link(network,"address",row.contract,short(row.contract)):"—"}</td><td>${action}</td></tr>`;
@@ -230,9 +257,41 @@
     form.addEventListener("input",edit);launchForm.addEventListener("input",edit);
     $("token-symbol").addEventListener("input",e=>{e.target.value=e.target.value.toUpperCase();});
     for(const f of [form,launchForm])f.addEventListener("submit",e=>{e.preventDefault();review();});
+    async function importFromHistory(button) {
+      if(importing || signing || switching || !wallet.account)return;
+      const row=entries(wallet.account).find(r=>r.hash===button.dataset.watch && networkFor(r.chainId).id===button.dataset.chain);
+      if(!canImportToken(row))return;
+      importing=row;
+      const network=networkFor(row.chainId),status=$("watch-status");
+      const stillCurrent=()=>importing===row && !$("issuances-view").hidden && !$("dashboard").hidden;
+      const buttons=()=>$("issue-history").querySelectorAll("[data-watch]");
+      for(const item of buttons())item.disabled=true;
+      status.textContent="Check MetaMask to import "+row.symbol+" on "+network.name+".";
+      try {
+        const accepted=await watchToken(wallet,row,stillCurrent);
+        if(stillCurrent())status.textContent=accepted===true
+          ? "Open Tokens in MetaMask on "+network.name+" to see your "+row.symbol+" balance."
+          : "Token import was not completed. You can try again.";
+      } catch(error) {
+        if(!stillCurrent())return;
+        const code=Number(error?.code);
+        if(code===4001)status.textContent="Request canceled in MetaMask. You can try again.";
+        else if(code===-32002)status.textContent="A request is already open. Check MetaMask and try again.";
+        else if(code===4200 || code===-32601)status.textContent="In MetaMask, select "+network.name+" and import "+row.symbol+" using its contract address "+row.contract+".";
+        else status.textContent=error?.message || "MetaMask could not import this token. Try again.";
+      } finally {
+        if(importing===row){
+          importing=null;
+          for(const item of buttons())item.disabled=false;
+          if($("issuances-view").hidden)status.textContent="";
+        }
+      }
+    }
     $("issue-history").addEventListener("click",e=>{
+      const watch=e.target.closest("[data-watch]");
+      if(watch){importFromHistory(watch);return;}
       const button=e.target.closest("[data-launch]");
-      if(!button || signing || switching)return;
+      if(!button || importing || signing || switching)return;
       $("source-hash").value=button.dataset.launch;setMode(mainnet);location.hash="tokenize";review();
     });
     panel.addEventListener("click",async e=>{
@@ -283,7 +342,7 @@
         }
       } finally {signing=false;busy();}
     });
-    function resetSession() {form.reset();launchForm.reset();setMode(testnet);clearTimeout(timer);history();}
+    function resetSession() {importing=null;$("watch-status").textContent="";form.reset();launchForm.reset();setMode(testnet);clearTimeout(timer);history();}
     window.addEventListener("pairform:account",resetSession);
     window.addEventListener("pairform:close",resetSession);
     window.addEventListener("pairform:network",()=>{hideReview();if(!switching && !$("studio-view").hidden)message("Network changed. Review the deployment again.");});
@@ -292,5 +351,5 @@
     setMode(testnet);
     return {history,receipts,setReference(id){if(isAddress(id) && !signing && !switching){$("token-reference").value=id;setMode(testnet);}}};
   }
-  window.PairformStudio={init,validate,verifiedTest,sendReviewed,switchNetwork,networkFor};
+  window.PairformStudio={init,validate,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken};
 })();

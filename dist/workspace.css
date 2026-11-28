@@ -79,6 +79,9 @@
 .mainnet-terms {color:var(--accent-text); margin:12px 0 18px; line-height:1.45}
 .studio-form .inline-link,.review-panel .inline-link {text-decoration:underline; text-underline-offset:2px}
 .history-launch {white-space:nowrap}
+.watch-token {display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; color:var(--text); font-size:.82rem; white-space:nowrap}
+.watch-token:hover:enabled {background:var(--soft)}
+#watch-status:not(:empty) {padding:0 20px 14px; color:var(--muted); font-size:.9rem; overflow-wrap:anywhere}
 .studio-form,.review-panel,.issue-preview {padding:22px}
 .studio-form {display:grid; gap:17px}
 .studio-form label {display:grid; gap:6px; color:var(--text); font-size:.9rem}
