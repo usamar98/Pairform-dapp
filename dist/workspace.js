@@ -61,7 +61,7 @@
       $("chain-meta").textContent=`${feed.status.chain} · Latest block sampled every 6 seconds${block?" · Last block "+time(block.time*1000)+" UTC":""}`;
       $("block-rows").innerHTML=feed.blocks.map(b=>`<tr><td><a target="_blank" rel="noopener noreferrer" class="inline-link" href="https://hyperevmscan.io/block/${b.number}">#${b.number.toLocaleString("en-US")}</a></td><td>${time(b.time*1000)}</td><td>${b.count}</td><td>${b.gas===null?"—":b.gas.toLocaleString("en-US")}</td><td>${b.baseFee===null?"—":(b.baseFee/1e9).toLocaleString("en-US",{maximumFractionDigits:5})+" gwei"}</td></tr>`).join("");
     }
-    const pageNames={overview:"Overview",traders:"Trader directory",markets:"Markets",chain:"Chain activity",compare:"Compare traders",watchlist:"Watchlist",tokenize:"Tokenize",issuances:"My tokens"};
+    const pageNames={overview:"Overview",traders:"Trader directory","tokenized-traders":"Tokenized traders",markets:"Markets",chain:"Chain activity",compare:"Compare traders",watchlist:"Watchlist",tokenize:"Tokenize",issuances:"My tokens"};
     let actions=[];
     function results(){
       const q=query.value.toLowerCase().trim();

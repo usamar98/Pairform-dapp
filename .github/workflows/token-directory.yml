@@ -1,0 +1,53 @@
+name: Refresh token directory
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/token-directory.yml'
+      - 'scripts/update-token-index.mjs'
+      - 'dist/token-index.js'
+      - 'dist/token-contract.js'
+      - 'dist/token-directory.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: token-directory-publisher
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Read both chains and publish the checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=refs/heads/token-directory-cache
+          checkpoint=dist/token-directory.json
+          parents=()
+          remote=$(git ls-remote origin "$ref")
+          if [[ -n "$remote" ]]; then
+            git fetch --depth=1 origin "$ref"
+            parent=$(git rev-parse FETCH_HEAD)
+            parents=(-p "$parent")
+            checkpoint="$RUNNER_TEMP/prior.json"
+            git show "$parent:token-directory.json" > "$checkpoint"
+          fi
+          output="$RUNNER_TEMP/token-directory.json"
+          node scripts/update-token-index.mjs "$checkpoint" "$output"
+          if [[ -n "$remote" ]] && cmp -s "$checkpoint" "$output"; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w "$output")
+          tree=$(printf '100644 blob %s\ttoken-directory.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m "Refresh verified HyperEVM deployments")
+          git push origin "$commit:$ref"

@@ -15,6 +15,8 @@
   <script defer src="data.js"></script>
   <script defer src="feed.js"></script>
   <script defer src="studio.js"></script>
+  <script defer src="token-index.js"></script>
+  <script defer src="tokenized.js"></script>
   <script defer src="workspace.js"></script>
   <script defer src="app.js"></script>
   <script defer src="wallet.js"></script>
@@ -44,6 +46,7 @@
       <span class="rail-label">Workspace</span>
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
       <a href="#traders" data-nav="traders"><i data-icon="layers"></i>Trader directory</a>
+      <a href="#tokenized-traders" data-nav="tokenized-traders"><i data-icon="token"></i>Tokenized traders</a>
       <a href="#markets" data-nav="markets"><i data-icon="bars"></i>Markets</a>
       <a href="#chain" data-nav="chain"><i data-icon="activity"></i>Chain activity</a>
       <span class="rail-label">Research</span>
@@ -87,6 +90,20 @@
       </div>
     </section>
     <section id="comparison" hidden></section>
+    <section id="tokenized-view" class="panel streaming-panel" aria-label="Trader-linked contracts" hidden>
+      <div class="directory-top">
+        <div class="panel-title"><i data-icon="token"></i><h2>Trader-linked contracts</h2></div>
+        <div class="table-actions">
+          <label class="search"><i data-icon="search"></i><input id="tokenized-query" type="search" placeholder="Search wallets or tokens" aria-label="Search wallets or tokens"></label>
+          <label class="sort"><select id="tokenized-network" aria-label="Filter deployment network"><option value="all">Both networks</option><option value="0x3e7">Mainnet</option><option value="0x3e6">Testnet</option></select><i data-icon="down"></i></label>
+          <button id="tokenized-refresh" class="outline" type="button"><i data-icon="refresh"></i>Refresh</button>
+        </div>
+      </div>
+      <p id="tokenized-status" class="feed-meta" role="status"></p>
+      <div class="table-scroll"><table><thead><tr><th>Trader wallet</th><th>Pairform token</th><th>Network</th><th>Contract</th></tr></thead><tbody id="tokenized-rows"></tbody></table></div>
+      <div id="tokenized-empty" class="empty" hidden></div>
+      <div class="table-foot"><span id="tokenized-count"></span><div><button id="tokenized-back" class="outline" type="button" hidden>Previous</button> <button id="tokenized-next" class="outline" type="button" hidden>Next</button></div></div>
+    </section>
     <section id="markets-view" class="panel streaming-panel" aria-label="Perpetual markets" hidden>
       <div class="directory-top"><div class="panel-title"><i data-icon="bars"></i><h2>Perpetual markets</h2></div><label class="search"><i data-icon="search"></i><input id="market-filter" type="search" placeholder="Filter markets" aria-label="Filter markets"></label></div>
       <p id="markets-meta" class="feed-meta"></p>

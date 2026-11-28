@@ -13,6 +13,12 @@
   const isAddress = s => typeof s==="string" && /^0x[0-9a-f]{40}$/i.test(s);
   const isHash = s => typeof s==="string" && /^0x[0-9a-f]{64}$/i.test(s);
 
+  function contractUrl(chainId, address) {
+    const network=networkFor(chainId);
+    if(!isAddress(address))throw Error("Invalid token contract address.");
+    return (network===testnet?"https://thirdweb.com/HyperEVM-testnet/":network.explorer+"/address/")+address;
+  }
+
   function validate({name,symbol,supply,reference}) {
     name=name.trim();symbol=symbol.trim().toUpperCase();supply=supply.trim();reference=reference.trim();
     if (!name || new TextEncoder().encode(name).length>48) throw Error("Use a token name between 1 and 48 UTF-8 bytes.");
@@ -177,7 +183,8 @@
       return rows.find(r=>r.chainId===mainnet.id && r.sourceHash===hash && r.state!=="reverted");
     }
     function link(network,type,id,label) {
-      return `<a class="inline-link" target="_blank" rel="noopener noreferrer" href="${network.explorer}/${type}/${id}">${label}</a>`;
+      const url=type==="address"?contractUrl(network.id,id):network.explorer+"/"+type+"/"+id;
+      return `<a class="inline-link" target="_blank" rel="noopener noreferrer" href="${url}">${label}</a>`;
     }
     function history() {
       const rows=wallet.account?entries(wallet.account):[];
@@ -359,5 +366,5 @@
     setMode(testnet);
     return {history,receipts,setReference(id){if(isAddress(id) && !signing && !switching){$("token-reference").value=id;setMode(testnet);}}};
   }
-  window.PairformStudio={init,validate,validateDraft,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken};
+  window.PairformStudio={init,validate,validateDraft,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken,loadContract,contractUrl};
 })();

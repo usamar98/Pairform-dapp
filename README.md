@@ -28,6 +28,12 @@ The ticker and Markets view share a 20-second Hyperliquid perpetuals feed. Chain
 
 ## Token studio
 
+**Tokenized traders** groups confirmed Pairform contracts by their referenced trader wallet across HyperEVM mainnet and testnet. Search by trader address, contract address, token name or symbol. Each row opens the contract in its network explorer. Multiple issuers can independently reference the same trader.
+
+The directory reads public ERC-20 mint logs from the original studio launch blocks. It checks the creation transaction against the exact Pairform template and constructor data, and checks the receipt for a successful deployment at the emitting address. It includes earlier releases with a nonzero trader reference. The page shows its block coverage on each network and checks for new contracts while open. A deployment becomes eligible two blocks after inclusion.
+
+The static app ships a verified snapshot. An hourly GitHub Actions job publishes a newer JSON checkpoint to the data-only `token-directory-cache` branch. The browser can continue from the bundled snapshot if the shared copy is unavailable. No database, wallet signature or production environment variable is needed to read the directory.
+
 From a trader profile, select **Create linked token**, or open **Tokenize** and enter a trader wallet directly. Choose a name, symbol and fixed supply. Pairform checks the address against a public trader profile before showing the testnet review. Approve deployment in MetaMask on HyperEVM testnet (chain 998), using test HYPE for gas. The ERC-20 uses 18 decimals and has no post-deployment mint function.
 
 Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste the testnet deployment transaction hash in **Tokenize → Launch on mainnet**. The issuing wallet can use a hash from an earlier release or a different browser. Pairform reads the transaction and receipt from testnet, verifies the deploying account and Pairform contract template, and recovers the original constructor settings. Review the network, supply, recipient, and fee before approving the new contract on HyperEVM mainnet (chain 999) in MetaMask. Mainnet gas is paid in real HYPE. The new contract issues the original full supply to the deploying wallet. Testnet balances and transfers stay on testnet.
@@ -42,5 +48,5 @@ The contract source is in `contracts/PairformToken.sol`. To rebuild the bundled 
 npm ci --include=dev --prefix contracts
 npm run build --prefix contracts
 npm test --prefix contracts
-node --test tests/wallet.test.mjs tests/terminal.test.mjs tests/traders.test.mjs
+node --test tests/wallet.test.mjs tests/terminal.test.mjs tests/traders.test.mjs tests/token-index.test.mjs
 ```
