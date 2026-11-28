@@ -79,11 +79,12 @@
       <div class="refresh-group"><span id="snapshot-time"></span><button id="refresh" class="outline"><i data-icon="refresh"></i><span>Refresh data</span></button></div>
     </div>
     <section id="overview" aria-label="Trader discovery">
-      <section class="overview-group" aria-labelledby="account-heading">
-        <div class="overview-heading"><h2 id="account-heading">Your perpetuals account</h2><span id="account-source"></span></div>
-        <div class="metrics" id="account-metrics"></div>
-        <details class="account-positions panel"><summary>Open positions</summary><div id="account-positions"></div></details>
-        <div class="wallet-gas" id="wallet-gas" aria-label="Connected wallet gas balances"></div>
+      <section class="overview-group performance-group" aria-labelledby="performance-heading">
+        <div class="panel-top"><h2 id="performance-heading">Trader performance</h2><div class="segments" id="performance-period" role="group" aria-label="Trader performance period">
+          <button type="button" data-window="day" aria-pressed="true">24H</button><button type="button" data-window="week" aria-pressed="false">7D</button><button type="button" data-window="month" aria-pressed="false">30D</button>
+        </div></div>
+        <p class="performance-source"><a class="inline-link" href="https://app.hyperliquid.xyz/leaderboard" target="_blank" rel="noopener noreferrer">Hyperliquid mainnet leaderboard ↗</a><span id="performance-source" role="status"></span></p>
+        <div class="metrics" id="performance-cards"></div>
       </section>
       <div class="overview-heading"><h2>Featured portfolios</h2><span id="portfolio-source"></span></div>
       <div id="metrics" class="metrics"></div>
@@ -99,6 +100,12 @@
           <div class="spot-content" id="spot-content"></div>
         </section>
       </div>
+      <section class="overview-group" aria-labelledby="account-heading">
+        <div class="overview-heading"><h2 id="account-heading">Your perpetuals account</h2><span id="account-source"></span></div>
+        <div class="metrics" id="account-metrics"></div>
+        <details class="account-positions panel"><summary>Open positions</summary><div id="account-positions"></div></details>
+        <div class="wallet-gas" id="wallet-gas" aria-label="Connected wallet gas balances"></div>
+      </section>
       <section class="overview-group" aria-labelledby="overview-markets-heading">
         <div class="overview-heading"><h2 id="overview-markets-heading">Perpetual markets</h2><span id="overview-market-source"></span><a class="inline-link" href="#markets">All markets</a></div>
         <div class="metrics" id="overview-market-metrics"></div>

@@ -70,14 +70,39 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   let portfolioStatus="Saved portfolios", errorsById=new Set();
   function cards(id,entries) {
     const colors=[["var(--chart-line)","#452f25"],["var(--text)","#393c35"],["var(--muted)","#323b35"],["var(--mint)","#2c3f35"]];
-    $(id).innerHTML=entries.map(([glyph,label,value,note],index)=>{
+    $(id).innerHTML=entries.map(([glyph,label,value,note,trader],index)=>{
       const [accent,tint]=colors[index%colors.length];
-      return `<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(glyph)}</span>${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-foot">${esc(note)}</div></article>`;
+      const profile=trader?`<button type="button" class="performance-profile" data-lookup="${esc(trader)}" aria-label="Open trader profile ${esc(trader)}">${shortId(trader)} ↗</button>`:"";
+      return `<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(glyph)}</span>${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-foot">${esc(note)}</div>${profile}</article>`;
     }).join("");
   }
+  let performancePeriod="day";
+  function renderPerformance(){
+    if(state.view!=="overview")return;
+    const board=feed.leaderboard, p=board?.periods[performancePeriod];
+    const source=$("performance-source"), status=feed.status.performance;
+    if(board){
+      const saved=status==="Saved snapshot" || Date.now()-board.asOf>3600000;
+      source.textContent=p.active.toLocaleString("en-US")+" wallets with volume · "+(saved?"Saved snapshot ":"Snapshot ")+formatTime(board.asOf);
+    }else source.textContent=status==="Unavailable"?"Performance unavailable. Retrying automatically.":"Reading trader performance…";
+    const percent=n=>n.toLocaleString("en-US",{maximumFractionDigits:2})+"%";
+    const returns=row=>Number.isFinite(row?.roi)?"Return "+percent(row.roi*100):"Return unavailable";
+    cards("performance-cards",[
+      ["activity","Highest trading P&L",optionalMoney(p?.highest.pnl,true),p?returns(p.highest):"",p?.highest.id],
+      ["bars","Lowest trading P&L",optionalMoney(p?.lowest.pnl,true),p?returns(p.lowest):"",p?.lowest.id],
+      ["layers","Highest trading volume",optionalMoney(p?.mostVolume.volume),p?"Trading P&L "+money(p.mostVolume.pnl,true):"",p?.mostVolume.id],
+      ["target","Profitable traders",p?percent(p.profitable/p.active*100):"—",p?p.profitable.toLocaleString("en-US")+" of "+p.active.toLocaleString("en-US")+" active wallets":""]
+    ]);
+  }
+  $("performance-period").addEventListener("click",event=>{
+    const button=event.target.closest("button[data-window]");
+    if(!button)return;
+    performancePeriod=button.dataset.window;
+    for(const item of $("performance-period").querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===button));
+    renderPerformance();
+  });
   function renderMetrics() {
     const cohort=snapshot.traders, count=cohort.length;
-    $("portfolio-source").textContent="Hyperliquid mainnet · "+count+" public wallets";
     cards("metrics",[
       ["wallet","Combined equity",money(sum(cohort,t=>t.equity)),"Combined value of "+count+" featured wallets"],
       ["activity","30D trading P&L",money(sum(cohort,t=>D.change(t)),true),"Change in reported cumulative P&L"],
@@ -343,7 +368,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   }
   function render() {
     const pageInfo={
-      overview:["Overview","Track featured trader portfolios, your perpetuals account and mainnet market activity."],
+      overview:["Overview","Explore public trader performance, compare featured portfolios and track your account."],
       traders:["Trader directory","Compare wallet equity, trading profit and volume. Open a profile to look up the same address on testnet."],
       "vtokens":["Vault tokens","Discover funded vaults, compare their shares and find traders awaiting funding."],
       "reference-contracts":["Reference contracts","Explore earlier fixed-supply tokens by trader."],
@@ -374,7 +399,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     document.querySelector(".refresh-group").hidden=!["overview","traders","watchlist","compare"].includes(state.view);
     document.querySelectorAll("nav a").forEach(a=>{const on=a.dataset.nav===state.view;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
     feed.setAccountVisible(state.view==="overview");
-    if(state.view==="overview"){renderMetrics();renderAccount();renderGas();renderChart();renderSpot();}
+    if(state.view==="overview"){renderPerformance();renderMetrics();renderAccount();renderGas();renderChart();renderSpot();}
     renderMarketCards();
     if(state.view==="compare")renderCompare();
     renderTable();
@@ -420,8 +445,11 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   let batch=null,lastCheck=0;
   function portfolioStamp(){
     const asOf=Math.min(...snapshot.traders.map(observed));
-    $("snapshot-time").textContent=portfolioStatus+" · "+formatTime(asOf);
-    $("snapshot-time").title="Oldest featured wallet observation. Most recent portfolio check "+formatTime(snapshot.asOf);
+    const stamp=portfolioStatus+" · "+formatTime(asOf);
+    $("snapshot-time").textContent=stamp;
+    $("snapshot-time").hidden=state.view==="overview";
+    $("portfolio-source").textContent="Mainnet · "+snapshot.traders.length+" public wallets · "+stamp;
+    $("snapshot-time").title=$("portfolio-source").title="Oldest featured wallet observation. Most recent portfolio check "+formatTime(snapshot.asOf);
   }
   function updateResearchViews(){
     if($("dashboard").hidden)return;
@@ -478,6 +506,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     if(event.detail==="account"){renderAccount();renderGas();}
     if(event.detail==="mainnetHype" || event.detail==="testnetHype")renderGas();
     if(event.detail==="market")renderMarketCards();
+    if(event.detail==="performance")renderPerformance();
   });
   window.addEventListener("pairform:close",pauseResearch);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseResearch();else refreshPortfolios();});

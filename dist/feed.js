@@ -5,8 +5,9 @@
   const balanceNetworks={mainnetHype:blockUrl,testnetHype:"https://rpc.hyperliquid-testnet.xyz/evm"};
   const privateFeeds=["account",...Object.keys(balanceNetworks)];
   const balances={mainnetHype:null,testnetHype:null};
-  let markets = [], blocks = [];
-  const status = {market:"Connecting", chain:"Connecting", account:"Connecting", marketTime:0, chainTime:0, accountTime:0};
+  let markets = [], blocks = [], leaderboard=null,seedLoaded=false;
+  const leaderboardUrl="https://raw.githubusercontent.com/usamar98/Pairform-dapp/trader-performance-cache/trader-performance.json";
+  const status = {market:"Connecting", chain:"Connecting", account:"Connecting", performance:"Connecting", marketTime:0, chainTime:0, accountTime:0, performanceTime:0};
   let enabled=false,showAccount=false,owner="",account=null;
   const jobs = new Map();
   for(const kind of Object.keys(balanceNetworks)){status[kind]="Connecting";status[kind+"Time"]=0;}
@@ -17,6 +18,23 @@
     return response.json();
   }
   const num = n => (typeof n==="number" || typeof n==="string" && n.trim()!=="") && Number.isFinite(Number(n)) ? Number(n) : null;
+  function validateLeaderboard(board){
+    if(!Number.isSafeInteger(board?.asOf) || board.asOf<=0 || board.asOf>Date.now()+60000)throw Error("Invalid leaderboard time");
+    for(const key of ["day","week","month"]){
+      const p=board.periods?.[key];
+      if(!Number.isSafeInteger(p?.active) || p.active<1 || !Number.isSafeInteger(p.profitable) || p.profitable<0 || p.profitable>p.active)throw Error("Invalid leaderboard counts");
+      for(const row of [p.highest,p.lowest,p.mostVolume]){
+        if(!/^0x[0-9a-f]{40}$/.test(row?.id) || !Number.isFinite(row.pnl) || !Number.isFinite(row.volume) || row.volume<=0 || !(row.roi===null || Number.isFinite(row.roi)))throw Error("Invalid leaderboard trader");
+      }
+    }
+    return board;
+  }
+  try{leaderboard=validateLeaderboard(window.TraderData?.read("leaderboard.v1",null));}catch{/* Missing or obsolete browser snapshot. */}
+  async function readLeaderboard(url,signal){
+    const response=await fetch(url,{credentials:"omit",signal,cache:"no-cache"});
+    if(!response.ok)throw Error("Leaderboard unavailable");
+    return validateLeaderboard(await response.json());
+  }
   function nativeBalance(raw){
     if(typeof raw?.result!=="string" || !/^0x[0-9a-f]+$/i.test(raw.result))throw Error("Missing HYPE balance");
     const wei=BigInt(raw.result),unit=10n**18n;
@@ -80,6 +98,21 @@
         const rows=parseMarkets(await post(marketUrl,{type:"metaAndAssetCtxs"},job.controller.signal));
         if (jobs.get(kind)!==job) return;
         markets=rows;
+      } else if(kind==="performance"){
+        if(!seedLoaded){
+          try{
+            const saved=await readLeaderboard("trader-performance.json",job.controller.signal);
+            if(jobs.get(kind)!==job)return;
+            if(!leaderboard || saved.asOf>leaderboard.asOf)leaderboard=saved;
+            seedLoaded=true;status.performance="Saved snapshot";signalChange(kind);
+          }catch{/* The published snapshot can still be available. */}
+        }
+        if(jobs.get(kind)!==job)return;
+        const next=await readLeaderboard(leaderboardUrl,job.controller.signal);
+        if(jobs.get(kind)!==job)return;
+        if(!leaderboard || next.asOf>=leaderboard.asOf){
+          leaderboard=next;window.TraderData?.write("leaderboard.v1",next);
+        }
       } else if(kind==="account"){
         const reading=parseAccount(await post(marketUrl,{type:"clearinghouseState",user:job.owner},job.controller.signal));
         if(jobs.get(kind)!==job)return;
@@ -95,18 +128,19 @@
       }
       status[kind+"Time"]=Date.now();
       const reported=kind==="chain"?blocks[0].time*1000:kind==="account"?account.time:null;
-      status[kind]=reported && Date.now()-reported>60000?"Delayed":"Live";
+      status[kind]=kind==="performance"?"Snapshot":reported && Date.now()-reported>60000?"Delayed":"Live";
       job.failures=0;
     } catch {
       if (jobs.get(kind)!==job)return;
-      status[kind]=status[kind+"Time"]?"Stale":"Unavailable";
+      status[kind]=kind==="performance" && leaderboard?"Saved snapshot":status[kind+"Time"]?"Stale":"Unavailable";
       job.failures++;
     } finally {
       clearTimeout(deadline);
       if (jobs.get(kind)===job) {
         signalChange(kind);
         const interval=kind==="chain"?6000:balanceNetworks[kind]?60000:20000;
-        job.timer=setTimeout(()=>poll(kind,job),Math.min(60000,interval*2**Math.min(job.failures,3)));
+        const delay=kind==="performance"?(job.failures?60000:300000):Math.min(60000,interval*2**Math.min(job.failures,3));
+        job.timer=setTimeout(()=>poll(kind,job),delay);
       }
     }
   }
@@ -122,9 +156,9 @@
       }
       signalChange("account");
     }
-    for(const kind of ["market","chain",...privateFeeds]) {
+    for(const kind of ["market","chain","performance",...privateFeeds]) {
       const job=jobs.get(kind);
-      if (!enabled || document.hidden || privateFeeds.includes(kind) && (!showAccount || !owner)) {
+      if (!enabled || document.hidden || kind==="performance" && !showAccount || privateFeeds.includes(kind) && (!showAccount || !owner)) {
         if (job) {jobs.delete(kind);clearTimeout(job.timer);job.controller?.abort();}
         status[kind]=status[kind+"Time"]?"Paused":"Connecting";
       } else if (!job) {
@@ -140,7 +174,7 @@
   window.addEventListener("pairform:account",sync);
   window.addEventListener("pairform:open",()=>{enabled=true;sync();});
   window.addEventListener("pairform:close",()=>{enabled=false;sync();});
-  window.PairformFeed={get markets(){return markets;},get blocks(){return blocks;},get account(){return account;},
+  window.PairformFeed={get markets(){return markets;},get blocks(){return blocks;},get account(){return account;},get leaderboard(){return leaderboard;},
     refresh(){for(const [kind,job] of jobs){jobs.delete(kind);clearTimeout(job.timer);job.controller?.abort();}sync();},
     setAccountVisible(value){if(value!==showAccount){showAccount=value;sync();}},
     status,balances,nativeBalance,parseMarkets,parseBlock,parseAccount,marketTotals};

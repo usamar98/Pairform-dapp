@@ -1,0 +1,41 @@
+name: Update trader performance
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13,43 * * * *'
+  push:
+    branches: [main]
+    paths: ['scripts/summarize-leaderboard.mjs', '.github/workflows/trader-performance.yml']
+permissions:
+  contents: write
+concurrency:
+  group: trader-performance-publisher
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Publish the latest leaderboard summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/trader-performance.json"
+          node scripts/summarize-leaderboard.mjs "$output"
+          ref=refs/heads/trader-performance-cache
+          parent=()
+          if [[ -n "$(git ls-remote origin "$ref")" ]]; then
+            git fetch --depth=1 origin "$ref"
+            parent=(-p FETCH_HEAD)
+            prior="$RUNNER_TEMP/previous.json"
+            git show FETCH_HEAD:trader-performance.json > "$prior"
+            if [[ $(jq -r '.asOf' "$output") -le $(jq -r '.asOf' "$prior") ]]; then exit 0; fi
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          config=$(printf '%s\n' '{"git":{"deploymentEnabled":false}}' | git hash-object -w --stdin)
+          tree=$(printf '100644 blob %s\ttrader-performance.json\n100644 blob %s\tvercel.json\n' "$(git hash-object -w "$output")" "$config" | git mktree)
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Refresh public trader performance")
+          git push origin "$commit:$ref"
