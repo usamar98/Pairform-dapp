@@ -18,8 +18,13 @@
     if (!name || new TextEncoder().encode(name).length>48) throw Error("Use a token name between 1 and 48 UTF-8 bytes.");
     if (!/^[A-Z][A-Z0-9]{0,7}$/.test(symbol)) throw Error("Use 1–8 letters or digits for the symbol, starting with a letter.");
     if (!/^[1-9][0-9]{0,12}$/.test(supply) || BigInt(supply)>1000000000000n) throw Error("Enter a whole supply between 1 and 1 trillion.");
-    if (reference && !isAddress(reference)) throw Error("Enter a 42-character reference address or leave it empty.");
+    if (reference && !isAddress(reference)) throw Error("Enter the full 42-character trader wallet address.");
     return {name,symbol,supply,reference:reference||zeroAddress};
+  }
+  function validateDraft(input) {
+    const token=validate(input);
+    if(token.reference.toLowerCase()===zeroAddress)throw Error("Choose a trader wallet before reviewing your token.");
+    return token;
   }
   async function rpcRead(network,method,params) {
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
@@ -108,7 +113,7 @@
     if(!stillCurrent())throw Error("Open Tokenize and review the deployment again.");
     return wallet.request({method:"eth_sendTransaction",params:[{from:review.owner,data:review.data,value:"0x0",chainId:target.id}]});
   }
-  function init({esc,notify}) {
+  function init({esc,notify,resolveTrader}) {
     const $=id=>document.getElementById(id);
     const wallet=window.PairformWallet;
     const form=$("token-form"), launchForm=$("launch-form"), panel=$("issue-review");
@@ -190,7 +195,9 @@
         if(network===mainnet && isHash(row.sourceHash))action=link(testnet,"tx",row.sourceHash,"View test");
         const importButton=canImportToken(row)?`<button type="button" class="watch-token" data-watch="${row.hash}" data-chain="${network.id}"
           aria-label="Add to MetaMask (${esc(row.symbol)}, ${network.name})" ${importing?"disabled":""}><img src="metamask-fox.svg" width="15" height="15" alt="">Add to MetaMask</button>`:"";
-        return `<tr><td><strong>${esc(row.name)}</strong><small class="sub-cell">${esc(row.symbol)} · ${esc(new Date(row.time).toLocaleDateString())}</small>${importButton}</td>
+        const profile=isAddress(row.reference) && row.reference.toLowerCase()!==zeroAddress
+          ? `<button type="button" class="inline-link history-launch" data-lookup="${row.reference.toLowerCase()}">View trader profile</button>` : "";
+        return `<tr><td><strong>${esc(row.name)}</strong><small class="sub-cell">${esc(row.symbol)} · ${esc(new Date(row.time).toLocaleDateString())}</small>${profile} ${importButton}</td>
           <td>${network===mainnet?"Mainnet":"Testnet"}</td><td>${esc(Number(row.supply).toLocaleString("en-US"))}</td>
           <td>${row.state==="confirmed"?"Confirmed":row.state==="reverted"?"Reverted":"Pending"}</td><td>${link(network,"tx",row.hash,short(row.hash))}</td>
           <td>${isAddress(row.contract)?link(network,"address",row.contract,short(row.contract)):"—"}</td><td>${action}</td></tr>`;
@@ -229,9 +236,9 @@
         const main=target===mainnet;
         const hash=$("source-hash").value.trim().toLowerCase();
         if(main && existingLaunch(entries(owner),hash))throw Error("This test already has a mainnet launch in My tokens.");
-        const draft=main?null:validate({name:$("token-name").value,symbol:$("token-symbol").value,supply:$("token-supply").value,reference:$("token-reference").value});
-        message(main?"Verifying the testnet transaction…":"Preparing your review…");
-        const [encoder,chain]=await Promise.all([loadContract(),wallet.request({method:"eth_chainId"})]);
+        const draft=main?null:validateDraft({name:$("token-name").value,symbol:$("token-symbol").value,supply:$("token-supply").value,reference:$("token-reference").value});
+        message(main?"Verifying the testnet transaction…":"Checking the trader profile…");
+        const [encoder,chain]=await Promise.all([loadContract(),wallet.request({method:"eth_chainId"}), draft && resolveTrader(draft.reference)]);
         const source=main?await verifiedTest(hash,owner,encoder):null;
         const token=source?.token || draft;
         const data=source?.data || encoder.encode(token.name,token.symbol,token.supply,token.reference);
@@ -243,8 +250,9 @@
           <dt>Network</dt><dd>${target.name} (${target.number})</dd>
           ${source?`<dt>Verified testnet contract</dt><dd>${link(testnet,"address",source.contract,source.contract)}</dd>`:""}
           <dt>Token</dt><dd>${esc(token.name)} · ${esc(token.symbol)}</dd><dt>Fixed supply</dt><dd>${Number(token.supply).toLocaleString("en-US")} tokens · 18 decimals</dd>
-          <dt>Receives all tokens</dt><dd>${esc(owner)}</dd><dt>Reference wallet</dt><dd>${token.reference===zeroAddress?"None":esc(token.reference)}</dd>
+          <dt>Receives all tokens</dt><dd>${esc(owner)}</dd><dt>Trader wallet</dt><dd>${token.reference===zeroAddress?"No linked wallet (earlier token)":esc(token.reference)}</dd>
           <dt>Network fee</dt><dd id="fee-estimate">MetaMask displays the final fee in ${target.gas}.</dd></dl>
+          <p class="form-note">The address identifies a trader profile. Token holders receive no share of that wallet’s assets or trading profits.</p>
           ${main?'<p class="mainnet-terms">This creates a new mainnet contract. Your wallet pays gas in real HYPE and receives the full supply. Testnet balances stay on testnet.</p>':""}
           <button type="button" class="tokenize-cta" id="${onTarget?"issue-send":"issue-switch"}">${onTarget?(main?"Launch on mainnet with MetaMask":"Deploy with MetaMask"):"Switch to "+target.name}</button>`;
         panel.hidden=false;message("");panel.scrollIntoView({block:"nearest"});
@@ -351,5 +359,5 @@
     setMode(testnet);
     return {history,receipts,setReference(id){if(isAddress(id) && !signing && !switching){$("token-reference").value=id;setMode(testnet);}}};
   }
-  window.PairformStudio={init,validate,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken};
+  window.PairformStudio={init,validate,validateDraft,verifiedTest,sendReviewed,switchNetwork,networkFor,watchToken};
 })();

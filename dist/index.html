@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#141615">
-  <meta name="description" content="Explore Hyperliquid vault capital, compare historical performance, and keep a private watchlist in your browser.">
+  <meta name="description" content="Discover public Hyperliquid traders, compare their track records and issue a Pairform token linked to a trader wallet.">
   <title>Connect wallet · Pairform</title>
   <link rel="icon" href="mark.svg?v=pairform" type="image/svg+xml">
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,8 +24,8 @@
     <div class="entry-brand brand"><img src="mark.svg?v=pairform" alt="" width="36" height="36">Pairform</div>
     <button class="entry-connect outline" id="header-connect" type="button"><img src="metamask-fox.svg" width="17" height="17" alt="">Connect wallet</button>
     <div class="entry-center">
-      <h1 id="entry-title">Vault <em>analytics</em></h1>
-      <p class="entry-description">Connect your wallet to explore Hyperliquid vaults.</p>
+      <h1 id="entry-title">Trader <em>tokens</em></h1>
+      <p class="entry-description">Find a trader on Hyperliquid and launch a token linked to their wallet.</p>
       <button class="connect-wallet" id="connect-wallet" type="button" aria-describedby="wallet-status">
         <img src="metamask-fox.svg" alt="MetaMask" width="30" height="30"><span id="connect-label">Connect wallet</span>
       </button>
@@ -43,7 +43,7 @@
     <nav aria-label="Workspace" id="rail-nav">
       <span class="rail-label">Workspace</span>
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
-      <a href="#vaults" data-nav="vaults"><i data-icon="layers"></i>Vault explorer</a>
+      <a href="#traders" data-nav="traders"><i data-icon="layers"></i>Trader directory</a>
       <a href="#markets" data-nav="markets"><i data-icon="bars"></i>Markets</a>
       <a href="#chain" data-nav="chain"><i data-icon="activity"></i>Chain activity</a>
       <span class="rail-label">Research</span>
@@ -60,28 +60,28 @@
     <div class="market-tape" aria-label="Market price ticker"><span id="market-status">Market feed</span><div class="tape-window"><div id="tape-track">Connecting to Hyperliquid…</div></div><button id="tape-toggle" aria-label="Pause ticker motion" type="button">Ⅱ</button></div>
     <div class="command-bar">
       <button type="button" id="open-menu" class="outline" aria-label="Open navigation" aria-haspopup="dialog"><i data-icon="menu"></i></button>
-      <button type="button" class="command-search" id="open-search" aria-label="Search vaults, markets, or pages" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"><i data-icon="search"></i><span>Search vaults, markets, or pages</span><kbd>Ctrl K</kbd></button>
+      <button type="button" class="command-search" id="open-search" aria-label="Search traders, markets, or pages" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"><i data-icon="search"></i><span>Search traders, markets, or pages</span><kbd>Ctrl K</kbd></button>
       <a href="#chain" class="chain-chip" title="View observed HyperEVM blocks"><i data-icon="layers"></i><span id="head-block">HyperEVM</span></a>
       <a href="#tokenize" class="tokenize-cta"><i data-icon="token"></i><span>Tokenize</span></a>
-      <details id="account-menu"><summary class="wallet-session" aria-label="Connected wallet options"><img src="metamask-fox.svg" width="19" height="19" alt=""><span id="wallet-address"></span><i data-icon="down"></i></summary><div class="account-actions"><small>Connected with MetaMask</small><button id="copy-wallet" type="button">Copy wallet address</button><button id="exit-wallet" type="button">Exit wallet session</button></div></details>
+      <details id="account-menu"><summary class="wallet-session" aria-label="Connected wallet options"><img src="metamask-fox.svg" width="19" height="19" alt=""><span id="wallet-address"></span><i data-icon="down"></i></summary><div class="account-actions"><small>Connected with MetaMask</small><button id="own-profile" type="button">View my trader profile</button><button id="copy-wallet" type="button">Copy wallet address</button><button id="exit-wallet" type="button">Exit wallet session</button></div></details>
     </div>
   </header>
   <main id="content" tabindex="-1">
     <div class="page-head">
-      <div><div class="eyebrow"><span class="signal-bars"></span><span id="section-label">Vault analytics</span></div><h1 id="page-title">Market overview</h1><p id="page-intro">Capital flows and performance across Hyperliquid’s largest vaults.</p></div>
+      <div><div class="eyebrow"><span class="signal-bars"></span><span id="section-label">Wallet research</span></div><h1 id="page-title">Trader discovery</h1><p id="page-intro">Explore active Hyperliquid wallets and choose a trader to reference in your own token.</p></div>
       <div class="refresh-group"><span id="snapshot-time"></span><button id="refresh" class="outline"><i data-icon="refresh"></i><span>Refresh data</span></button></div>
     </div>
-    <section id="overview" aria-label="Market overview">
+    <section id="overview" aria-label="Trader discovery">
       <div id="metrics" class="metrics"></div>
       <div class="visual-grid">
         <section class="panel history">
-          <div class="panel-top"><div class="panel-title"><i data-icon="activity"></i><h2>Capital history</h2></div><div id="ranges" class="segments" aria-label="Chart time range"></div></div>
-          <div class="chart-key"><b></b> Tracked vault TVL <span>USD</span></div>
-          <div class="plot" id="plot" tabindex="0" role="group" aria-label="Capital history chart. Use left and right arrow keys to inspect values."></div>
+          <div class="panel-top"><div class="panel-title"><i data-icon="activity"></i><h2>Account value history</h2></div><div id="ranges" class="segments" aria-label="Chart time range"></div></div>
+          <div class="chart-key"><b></b> <bdi id="chart-wallet">Featured wallet equity</bdi> <span>USD</span></div>
+          <div class="plot" id="plot" tabindex="0" role="group" aria-label="Account value history chart. Use left and right arrow keys to inspect values."></div>
         </section>
-        <section class="spotlight panel" aria-label="Vault spotlight">
+        <section class="spotlight panel" aria-label="Featured trader">
           <canvas id="terrain" aria-hidden="true"></canvas>
-          <div class="spot-head"><span><i data-icon="focus"></i> VAULT SPOTLIGHT</span><div id="spot-pages"></div></div>
+          <div class="spot-head"><span><i data-icon="focus"></i> FEATURED TRADER</span><div id="spot-pages"></div></div>
           <div class="spot-content" id="spot-content"></div>
         </section>
       </div>
@@ -104,11 +104,11 @@
         <button type="button" id="mode-mainnet" aria-pressed="false">Launch on mainnet</button>
       </div>
       <div class="studio-grid"><form class="panel studio-form" id="token-form">
-        <div class="panel-title"><i data-icon="token"></i><h2>Token details</h2></div>
+        <div class="panel-title"><i data-icon="token"></i><h2>Trader-linked token</h2></div>
         <div class="field-pair"><label>Token name<input id="token-name" maxlength="48" value="Pairform Research" required></label><label>Symbol<input id="token-symbol" maxlength="8" pattern="[A-Z][A-Z0-9]{0,7}" value="PAIR" required></label></div>
         <label>Fixed supply<input id="token-supply" inputmode="numeric" pattern="[1-9][0-9]{0,12}" value="1000000" required></label>
-        <label>Reference wallet <small>Optional · public metadata</small><input id="token-reference" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
-        <p class="form-note">The creating wallet receives the entire supply. A reference address carries no claim on a vault or its trading returns.</p>
+        <label>Trader wallet <small>Public address recorded in the contract</small><input id="token-reference" required placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+        <p class="form-note">Your wallet receives the fixed supply. The trader address identifies the profile. Holding this token gives no claim on the trader’s funds or profits.</p>
         <button class="tokenize-cta" id="studio-review" type="submit">Review token</button>
       </form>
       <form class="panel studio-form" id="launch-form" hidden>
@@ -122,22 +122,22 @@
       <div class="panel review-panel" id="issue-review" hidden></div>
       <p id="issue-status" role="status" aria-live="polite"></p>
     </section>
-    <section id="issuances-view" class="panel streaming-panel" hidden><div class="directory-top"><div class="panel-title"><i data-icon="wallet"></i><h2>Issuance history</h2></div><a class="inline-link" href="#tokenize">Create token</a></div><p id="watch-status" role="status"></p><div id="issue-history"></div></section>
+    <section id="issuances-view" class="panel streaming-panel" hidden><div class="directory-top"><div class="panel-title"><i data-icon="wallet"></i><h2>Your token launches</h2></div><a class="inline-link" href="#tokenize">Create token</a></div><p id="watch-status" role="status"></p><div id="issue-history"></div></section>
     <section id="directory" class="panel directory">
-      <div class="directory-top"><div class="panel-title"><i data-icon="layers"></i><h2 id="directory-title">Vault explorer</h2><span id="table-count" class="count"></span></div>
-        <div class="table-actions"><label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search vaults" aria-label="Search vaults"></label>
-          <label class="sort"><i data-icon="sort"></i><select id="sort" aria-label="Sort vaults"><option value="tvl">TVL</option><option value="pnl">30D P&amp;L</option><option value="apr">APR</option><option value="name">Name</option></select><i data-icon="down"></i></label>
+      <div class="directory-top"><div class="panel-title"><i data-icon="layers"></i><h2 id="directory-title">Trader directory</h2><span id="table-count" class="count"></span></div>
+        <div class="table-actions"><label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search traders" aria-label="Search traders"></label>
+          <label class="sort"><i data-icon="sort"></i><select id="sort" aria-label="Sort traders"><option value="equity">Equity</option><option value="pnl">30D P&amp;L</option><option value="volume">30D volume</option><option value="name">Name</option></select><i data-icon="down"></i></label>
         </div>
       </div>
-      <div class="table-scroll"><table><thead><tr><th class="rank-col">#</th><th>Vault name</th><th class="number">TVL</th><th class="number">30D P&amp;L</th><th class="number">APR</th><th class="trend-col">30D trend</th><th class="save-col"><span class="sr">Watchlist</span></th></tr></thead><tbody id="vault-rows"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th class="rank-col">#</th><th>Trader wallet</th><th class="number">Equity</th><th class="number">30D P&amp;L</th><th class="number">30D volume</th><th class="trend-col">30D trend</th><th class="save-col"><span class="sr">Watchlist</span></th></tr></thead><tbody id="trader-rows"></tbody></table></div>
       <div id="empty" class="empty" hidden></div><div class="table-foot"><span id="page-info"></span><div id="pagination"></div></div>
     </section>
-    <footer><span class="footer-brand"><img src="mark.svg?v=pairform" width="19" height="19" alt="">Pairform <b>/</b> Hyperliquid analytics</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
-    <noscript>This dashboard needs JavaScript to display the bundled vault data.</noscript>
+    <footer><span class="footer-brand"><img src="mark.svg?v=pairform" width="19" height="19" alt="">Pairform <b>/</b> Trader tokens</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
+    <noscript>This dashboard needs JavaScript to display the bundled trader data.</noscript>
   </main>
   </div>
   <dialog id="menu-dialog" aria-label="Workspace navigation"><div class="dialog-head"><span class="brand"><img src="mark.svg?v=pairform" width="29" height="29" alt="">Pairform</span><button id="close-menu" class="icon-btn" aria-label="Close navigation">×</button></div><div id="mobile-nav"></div></dialog>
-  <dialog id="search-dialog" aria-label="Search Pairform"><div class="palette-input"><i data-icon="search"></i><input id="workspace-query" type="search" placeholder="Search vaults, markets, or pages" aria-label="Workspace search" autocomplete="off"><button class="icon-btn" id="close-search" aria-label="Close search">×</button></div><div id="workspace-results"></div></dialog>
+  <dialog id="search-dialog" aria-label="Search Pairform"><div class="palette-input"><i data-icon="search"></i><input id="workspace-query" type="search" placeholder="Search traders, markets, or pages" aria-label="Workspace search" autocomplete="off"><button class="icon-btn" id="close-search" aria-label="Close search">×</button></div><div id="workspace-results"></div></dialog>
   <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>
   <div id="notice" role="status" aria-live="polite"></div>
   </div>

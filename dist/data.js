@@ -1,22 +1,24 @@
 (() => {
   "use strict";
-  const feed = "https://stats-data.hyperliquid.xyz/Mainnet/vaults";
   const info = "https://api.hyperliquid.xyz/info";
-  const periods = {day: 1, week: 7, month: 30};
-  const limit = 24;
-  const validId = value => /^0x[a-f0-9]{40}$/i.test(value);
-  const finite = value => value !== null && value !== "" && Number.isFinite(Number(value));
+  const feed = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
+  const periods = ["day", "week", "month"];
+  const validId = value => typeof value === "string" && /^0x[a-f0-9]{40}$/i.test(value);
+  const finite = value => (typeof value === "string" && value.trim() !== "" || typeof value === "number") && Number.isFinite(Number(value));
+  const nameFor = id => "Wallet " + id.slice(2, 8).toUpperCase();
 
-  function validate(snapshot) {
-    if (!snapshot || !Number.isFinite(snapshot.asOf) || !Array.isArray(snapshot.vaults) ||
-        !snapshot.vaults.length || snapshot.vaults.length > limit) return false;
-    return snapshot.vaults.every(v => validId(v.id) && typeof v.name === "string" &&
-      Number.isFinite(v.tvl) && v.tvl >= 0 && (v.apr === null || Number.isFinite(v.apr)) &&
-      Number.isFinite(v.created) && Object.keys(periods).every(key => {
-        const points = v.history?.[key];
+  function validTrader(row) {
+    return row && validId(row.id) && row.id === row.id.toLowerCase() && row.name === nameFor(row.id) && Number.isFinite(row.volume) && row.volume >= 0 &&
+      Number.isFinite(row.asOf) && periods.every(period => {
+        const points = row.history?.[period];
         return Array.isArray(points) && points.length > 0 && points.every((p, i) =>
           Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && (!i || p[0] > points[i-1][0]));
-      }));
+      }) && row.equity === row.history.month.at(-1)[1];
+  }
+  function validate(snapshot) {
+    return snapshot && Number.isFinite(snapshot.asOf) && Array.isArray(snapshot.traders) &&
+      snapshot.traders.length > 0 && snapshot.traders.length <= 24 && snapshot.traders.every(validTrader) &&
+      new Set(snapshot.traders.map(t => t.id)).size === snapshot.traders.length;
   }
   function read(key, fallback) {
     try { return JSON.parse(localStorage.getItem("vaultscope." + key)) ?? fallback; }
@@ -26,75 +28,62 @@
     try { localStorage.setItem("vaultscope." + key, JSON.stringify(value)); return true; }
     catch { return false; }
   }
-  function change(vault, period = "month") {
-    const values = vault.history[period];
-    return values[values.length - 1][2] - values[0][2];
+  function change(trader, period = "month") {
+    const points = trader.history[period];
+    return points.at(-1)[2] - points[0][2];
   }
-  function series(vaults, period, column = 1) {
-    // Evaluate each history at the same UTC instant before adding dollar values.
-    const histories = vaults.map(v => v.history[period]);
-    const end = Math.min(...histories.map(h => h[h.length-1][0]));
-    const nominal = end - periods[period] * 86400000;
-    const existing = vaults.filter(v => v.created <= nominal);
-    const start = Math.max(nominal, ...existing.map(v => v.history[period][0][0]));
-    if (end <= start) return [];
-    const cursors = histories.map(() => 0);
-    const steps = 120;
-    return Array.from({length: steps + 1}, (_, index) => {
-      const time = start + (end-start) * index / steps;
-      const value = histories.reduce((sum, points, n) => {
-        if (time < vaults[n].created) return sum;
-        while (cursors[n] < points.length - 1 && points[cursors[n]+1][0] <= time) cursors[n]++;
-        const a = points[cursors[n]], b = points[cursors[n]+1];
-        const k = b ? Math.max(0, Math.min(1, (time-a[0]) / (b[0]-a[0]))) : 0;
-        return sum + a[column] + (b ? (b[column]-a[column])*k : 0);
-      }, 0);
-      return [time, value];
-    });
+  function fromPortfolio(address, payload, asOf = Date.now()) {
+    const windows = new Map(payload);
+    const history = {};
+    for (const period of periods) {
+      const record = windows.get(period);
+      if (!Array.isArray(record?.accountValueHistory) || !Array.isArray(record.pnlHistory))
+        throw Error("No portfolio history is available for this wallet.");
+      const pnl = new Map(record.pnlHistory.filter(([time]) => finite(time)).map(([time, value]) => [Number(time), value]));
+      const aligned = new Map();
+      for (const [time, equity] of record.accountValueHistory) {
+        if (finite(time) && finite(equity) && finite(pnl.get(Number(time)))) aligned.set(Number(time), [Number(time), Number(equity), Number(pnl.get(Number(time)))]);
+      }
+      history[period] = [...aligned.values()].sort((a,b) => a[0] - b[0]);
+      if (!history[period].length) throw Error("This wallet has insufficient portfolio history.");
+    }
+    const id = address.toLowerCase(), volume = windows.get("month").vlm;
+    if (!finite(volume)) throw Error("The monthly volume is unavailable.");
+    const row = {id, name:nameFor(id), asOf, equity:history.month.at(-1)[1], volume:Number(volume), history};
+    if (!validTrader(row)) throw Error("The portfolio response is incomplete.");
+    if (row.volume === 0 && !history.month.some(p => p[1] !== 0 || p[2] !== 0))
+      throw Error("No recent Hyperliquid portfolio activity was found for this wallet.");
+    return row;
   }
-  async function request(url, options = {}) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
+  async function loadTrader(id) {
+    if (!validId(id)) throw Error("Enter a full 0x wallet address.");
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 18000);
     try {
-      const res = await fetch(url, {...options, credentials: "omit", signal: controller.signal});
-      if (!res.ok) throw Error("Source returned " + res.status);
-      return await res.json();
+      const response = await fetch(info, {method:"POST", credentials:"omit", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({type:"portfolio", user:id.toLowerCase()}), signal:controller.signal});
+      if (!response.ok) throw Error("Hyperliquid could not supply this portfolio. Try again.");
+      return fromPortfolio(id, await response.json());
+    } catch (error) {
+      if (error.name === "AbortError" || error instanceof TypeError)
+        throw Error("Hyperliquid is unreachable. Try this wallet again in a moment.");
+      throw error;
     } finally { clearTimeout(timer); }
   }
-  async function refresh(onProgress) {
-    const raw = await request(feed);
-    if (!Array.isArray(raw)) throw Error("Invalid directory");
-    const rows = raw.filter(({summary: s}) => s && !s.isClosed && s.relationship?.type !== "child" &&
-      validId(s.vaultAddress) && finite(s.tvl) && Number(s.tvl) > 0)
-      .sort((a,b) => Number(b.summary.tvl) - Number(a.summary.tvl)).slice(0,limit);
-    if (!rows.length) throw Error("Empty directory");
-    const vaults = new Array(rows.length);
-    let next = 0, done = 0, failed = false;
-    async function load() {
-      while (next < rows.length && !failed) {
-        const i = next++, {summary: s, apr} = rows[i];
-        const detail = await request(info, {method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({type:"vaultDetails", vaultAddress:s.vaultAddress})});
-        const portfolio = new Map(detail.portfolio);
-        const history = {};
-        for (const period of Object.keys(periods)) {
-          const record = portfolio.get(period);
-          const pnl = new Map(record.pnlHistory);
-          const byTime = new Map();
-          for (const [t,value] of record.accountValueHistory) {
-            if (finite(t) && finite(value) && finite(pnl.get(t))) byTime.set(Number(t), [Number(t), Number(value), Number(pnl.get(t))]);
-          }
-          history[period] = [...byTime.values()].sort((a,b) => a[0]-b[0]);
-        }
-        vaults[i] = {id:s.vaultAddress.toLowerCase(), name:s.name, tvl:Number(s.tvl),
-          apr:finite(apr) ? Number(apr) : null, created:Number(s.createTimeMillis), history};
-        onProgress(++done, rows.length);
+  async function refresh(ids, onProgress = () => {}) {
+    const traders = new Array(ids.length);
+    let index = 0, done = 0, failed = false;
+    async function worker() {
+      while (!failed && index < ids.length) {
+        const i = index++;
+        try { traders[i] = await loadTrader(ids[i]); }
+        catch (error) { failed = true; throw error; }
+        onProgress(++done, ids.length);
       }
     }
-    await Promise.all(Array.from({length:3}, () => load().catch(error => {failed = true; throw error;})));
-    const snapshot = {asOf:Date.now(), vaults};
-    if (!validate(snapshot)) throw Error("Incomplete vault histories");
+    await Promise.all(Array.from({length:Math.min(3, ids.length)}, worker));
+    const snapshot = {asOf:Date.now(), traders};
+    if (!validate(snapshot)) throw Error("Incomplete trader snapshot.");
     return snapshot;
   }
-  window.VaultData = {validate, read, write, change, series, refresh, validId, feed, info};
+  window.TraderData = {validate, validTrader, read, write, change, loadTrader, fromPortfolio, refresh, validId, feed, info};
 })();

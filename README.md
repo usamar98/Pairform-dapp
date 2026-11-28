@@ -1,6 +1,6 @@
-# Pairform Vault Analytics
+# Pairform trader tokens
 
-Pairform is a browser-based Hyperliquid research terminal with live market quotes, HyperEVM block activity, vault comparisons, and a testnet-to-mainnet ERC-20 token studio. Production serves the static files in `dist/`. No database, API key or server-side signer is required.
+Pairform helps people discover public Hyperliquid traders, compare their track records and issue independent ERC-20 tokens linked to a trader’s wallet. The issuer receives the fixed supply. The token records the trader address on-chain. It carries no rights to the trader’s funds or profits and does not copy trades. Production serves `dist/` directly, with no database, API key or server-side signer.
 
 ## Run locally
 
@@ -14,25 +14,25 @@ python -m http.server 8000 --directory dist
 
 Pairform discovers MetaMask through EIP-6963 or the injected provider. Account access opens the terminal. Refreshing the same tab checks current permission again. Exiting the session, revoking permission or disconnecting returns the visitor to the entry screen. The session marker contains no address.
 
-The connection controls the interface of this static app. The bundled vault data is public. Serve the deployed site over HTTPS for use with the extension or the MetaMask mobile browser. The button uses the [official MetaMask fox](https://github.com/MetaMask/metamask-extension/blob/main/app/images/logo/metamask-fox.svg).
+The connection controls the interface of this static app. The bundled trader data is public. Serve the deployed site over HTTPS for use with the extension or the MetaMask mobile browser. The button uses the [official MetaMask fox](https://github.com/MetaMask/metamask-extension/blob/main/app/images/logo/metamask-fox.svg).
 
 ## Data and storage
 
-The bundled snapshot contains real public vault histories and its UTC retrieval time. **Refresh data** reads Hyperliquid’s vault directory and fetches day, week and month histories for the current top 24. A refresh replaces the snapshot after all histories have loaded. [Vault directory](https://stats-data.hyperliquid.xyz/Mainnet/vaults) · [Hyperliquid API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint)
+The directory opens with a dated snapshot of 12 public wallets selected by monthly trading volume from positive-equity accounts on the Hyperliquid leaderboard. **Refresh data** retrieves a fresh portfolio for each featured wallet. The app keeps the previous snapshot if the refresh fails. [Hyperliquid leaderboard data](https://stats-data.hyperliquid.xyz/Mainnet/leaderboard) · [Portfolio API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint)
 
-The TVL chart traces the vaults in the selected snapshot back through time. It aligns historical account values by timestamp and excludes child vaults to avoid double counting. P&L is the change in cumulative trading profit for each time window. APR comes from the public directory.
+Select a featured wallet to chart its account equity over a day, week or month. The profile and comparison views calculate dollar P&L from the first and last cumulative trading-profit observations for each period. Deposits and withdrawals can change account equity independently of trading P&L.
 
-Search and compare vaults in the explorer. The bookmark beside each vault saves it to the watchlist for this browser. Watchlist preferences and the last successful refresh use local storage. The local copy works offline from the bundled files. Deploy the contents of `dist/` to any static web host.
+Paste another wallet’s full address into search to fetch its public profile. Save profiles to the watchlist, compare two traders, or choose **Create linked token** from a profile. The snapshot, watchlist and saved profiles use browser storage. The bundled profiles remain available when Hyperliquid is unreachable. An address outside the directory needs a connection for its first lookup.
 
-The ticker and Markets view share a 20-second Hyperliquid perpetuals feed. Chain activity samples the latest HyperEVM mainnet block every six seconds. Both feeds pause in background tabs and back off on errors. Search across markets, vault addresses, and workspace pages using Ctrl+K or Cmd+K.
+The ticker and Markets view share a 20-second Hyperliquid perpetuals feed. Chain activity samples the latest HyperEVM mainnet block every six seconds. Both feeds pause in background tabs and back off on errors. Search across markets, trader addresses, and workspace pages using Ctrl+K or Cmd+K.
 
 ## Token studio
 
-In **Tokenize → Test on testnet**, choose a name, symbol, whole-token supply, and optional reference wallet. The default is **Pairform Research (PAIR)** with **1,000,000 tokens**. Review and deploy with MetaMask on HyperEVM testnet (chain 998) using test HYPE for gas. All units go to the deploying account. The token has 18 decimals, no post-deployment mint function, and no vault backing. The reference wallet is public metadata.
+From a trader profile, select **Create linked token**, or open **Tokenize** and enter a trader wallet directly. Choose a name, symbol and fixed supply. Pairform checks the address against a public trader profile before showing the testnet review. Approve deployment in MetaMask on HyperEVM testnet (chain 998), using test HYPE for gas. The ERC-20 uses 18 decimals and has no post-deployment mint function.
 
 Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste the testnet deployment transaction hash in **Tokenize → Launch on mainnet**. The issuing wallet can use a hash from an earlier release or a different browser. Pairform reads the transaction and receipt from testnet, verifies the deploying account and Pairform contract template, and recovers the original constructor settings. Review the network, supply, recipient, and fee before approving the new contract on HyperEVM mainnet (chain 999) in MetaMask. Mainnet gas is paid in real HYPE. The new contract issues the original full supply to the deploying wallet. Testnet balances and transfers stay on testnet.
 
-**My tokens** stores each submission in the issuing account’s history in this browser. It tracks receipts on the submission network and links mainnet launches to their test transactions. Earlier history entries are treated as testnet deployments. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
+**My tokens** stores each submission in the issuing account’s history in this browser. It tracks receipts on the submission network and links mainnet launches to their test transactions. Entries created before network labels were introduced are treated as testnet deployments. Earlier confirmed tests without a linked wallet remain eligible for mainnet verification. **View trader profile** opens a linked wallet directly from the token history. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
 
 Select **Add to MetaMask** beside a confirmed token in **My tokens**. Approve the network switch if prompted, then confirm the token import to see your balance in MetaMask on that HyperEVM network. Importing a token is free.
 
@@ -42,5 +42,5 @@ The contract source is in `contracts/PairformToken.sol`. To rebuild the bundled 
 npm ci --include=dev --prefix contracts
 npm run build --prefix contracts
 npm test --prefix contracts
-node --test tests/wallet.test.mjs tests/terminal.test.mjs
+node --test tests/wallet.test.mjs tests/terminal.test.mjs tests/traders.test.mjs
 ```

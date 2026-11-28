@@ -1,14 +1,23 @@
 window.addEventListener("pairform:open", function initializeDashboard(){
   "use strict";
   const $ = id => document.getElementById(id);
-  const D = window.VaultData;
-  const cached = D.read("snapshot.v1", null);
-  let snapshot = D.validate(cached) && cached.asOf > window.VAULT_SNAPSHOT.asOf ? cached : window.VAULT_SNAPSHOT;
-  let vaults = snapshot.vaults;
+  const D = window.TraderData;
+  const cached = D.read("traders.snapshot.v1", null);
+  let snapshot = D.validate(cached) && cached.asOf > window.TRADER_SNAPSHOT.asOf ? cached : window.TRADER_SNAPSHOT;
+  const extraProfiles = new Map();
+  const storedProfiles = D.read("traders.profiles.v1", []);
+  if (Array.isArray(storedProfiles)) {
+    for (const profile of storedProfiles.filter(D.validTrader)) extraProfiles.set(profile.id, profile);
+  }
+  function directory() {
+    const listed = new Set(snapshot.traders.map(t => t.id));
+    return [...snapshot.traders, ...[...extraProfiles.values()].filter(t => !listed.has(t.id))];
+  }
+  let traders = directory();
   const storedList = D.read("watchlist", []);
-  const saved = new Set(Array.isArray(storedList) ? storedList.filter(D.validId) : []);
-  const pages = ["overview","vaults","markets","chain","compare","watchlist","tokenize","issuances"];
-  const state = {view:"overview", period:"month", spot:0, page:1, sort:"tvl", query:"", pair:[]};
+  const saved = new Set(Array.isArray(storedList) ? storedList.filter(D.validId).map(id => id.toLowerCase()) : []);
+  const pages = ["overview","traders","markets","chain","compare","watchlist","tokenize","issuances"];
+  const state = {view:"overview", period:"month", spot:0, page:1, sort:"equity", query:"", pair:[]};
   const pageSize = 6;
   const icons = {
     menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
@@ -41,13 +50,12 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   const dateFmt = new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
   const hourFmt = new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"UTC"});
   const money = (n,signed=false) => `${n<0?"−":signed&&n>0?"+":""}$${compactNumber.format(Math.abs(n))}`;
-  const percent = n => n===null?"—":`${(n*100).toFixed(1)}%`;
   const signClass = n => n>0?"positive":n<0?"negative":"";
   const shortId = id => id.slice(0,6) + "…" + id.slice(-4);
   const stamp = () => `${dateFmt.format(snapshot.asOf)} · ${hourFmt.format(snapshot.asOf)} UTC`;
   const periodNames = {day:"1D",week:"7D",month:"30D"};
   const sum = (rows, fn) => rows.reduce((n,v) => n+fn(v),0);
-  const totalCapital = () => sum(vaults,v=>v.tvl);
+  const featured = () => [...snapshot.traders].sort((a,b) => b.volume-a.volume).slice(0,3);
   let noticeTimer;
   function notify(text) {
     $("notice").textContent = text;
@@ -56,12 +64,12 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     noticeTimer = setTimeout(()=>$("notice").classList.remove("notice-on"),4500);
   }
   function renderMetrics() {
-    const count = vaults.length, wins = vaults.filter(v=>D.change(v)>0).length;
+    const cohort = snapshot.traders;
     const entries = [
-      ["wallet","Tracked TVL",money(totalCapital()),"Total capital in tracked vaults","var(--chart-line)","#452f25"],
-      ["activity","30D net P&L",money(sum(vaults,v=>D.change(v)),true),"Combined trading profit & loss","var(--text)","#393c35"],
-      ["layers","Tracked vaults",String(count),"Largest open vaults by TVL","var(--muted)","#323b35"],
-      ["target","Profitable vaults",`${wins} <small>/ ${count}</small>`,"Positive P&L over 30 days","var(--mint)","#2c3f35"]
+      ["wallet","Account equity",money(sum(cohort,t=>t.equity)),"Across the featured wallets","var(--chart-line)","#452f25"],
+      ["activity","30D trading P&L",money(sum(cohort,t=>D.change(t)),true),"Combined portfolio profit and loss","var(--text)","#393c35"],
+      ["layers","30D volume",money(sum(cohort,t=>t.volume)),"Reported trading activity","var(--muted)","#323b35"],
+      ["target","Profitable wallets",cohort.filter(t=>D.change(t)>0).length+" <small>/ "+cohort.length+"</small>","Positive P&L over 30 days","var(--mint)","#2c3f35"]
     ];
     $("metrics").innerHTML = entries.map(([i,label,value,foot,accent,tint])=>`<article class="metric" style="--accent:${accent};--tint:${tint}"><div class="metric-label"><span class="metric-icon">${icon(i)}</span>${label}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></article>`).join("");
   }
@@ -69,10 +77,12 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   function renderChart() {
     if (state.view !== "overview") return;
     $("ranges").innerHTML = Object.entries(periodNames).map(([key,name])=>`<button data-period="${key}" aria-pressed="${state.period===key}">${name}</button>`).join("");
-    chartPoints = D.series(vaults,state.period);
+    const trader=featured()[state.spot] || featured()[0];
+    chartPoints = trader.history[state.period];
+    $("chart-wallet").textContent=trader.name+" equity";
     const plot = $("plot"), w = plot.clientWidth, h = plot.clientHeight;
     if (w < 1 || h < 1) return;
-    if (!chartPoints.length) {geometry=null;plot.textContent="No overlapping history for this period.";return;}
+    if (!chartPoints.length) {geometry=null;plot.textContent="History is unavailable for this wallet.";return;}
     const values = chartPoints.map(p=>p[1]);
     const min = Math.min(...values), max = Math.max(...values);
     const span = max-min || Math.max(1,Math.abs(min)*.02);
@@ -80,7 +90,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     const step = [1,2,2.5,5,10].map(x=>x*power).find(x=>x>=span/3) || power*10;
     const low = Math.floor(min/step)*step, high = Math.max(low+step,Math.ceil(max/step)*step);
     const x0 = 4, x1 = w-59, y0 = 9, y1 = h-25;
-    const x = i => x0+i/(values.length-1)*(x1-x0);
+    const x = i => x0+i/Math.max(1,values.length-1)*(x1-x0);
     const y = n => y1-(n-low)/(high-low)*(y1-y0);
     geometry={x,y,x0,x1,y0,y1,w};
     const path=values.map((n,i)=>`${i?"L":"M"}${x(i).toFixed(2)},${y(n).toFixed(2)}`).join(" ");
@@ -92,7 +102,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
       return `<text x="${x(k)}" y="${h-3}" text-anchor="${i===0?"start":i===ticks-1?"end":"middle"}" class="axis">${(state.period==="day"?hourFmt:dateFmt).format(chartPoints[k][0])}</text>`;
     }).join("");
     const last=values.length-1;
-    plot.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Total tracked capital, ${periodNames[state.period]}, from ${fullMoney.format(values[0])} to ${fullMoney.format(values[last])}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-line)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--chart-line)" stop-opacity=".015"/></linearGradient></defs>${rows.join("")}<path d="${path} L${x1},${y1} L${x0},${y1} Z" fill="url(#area)"/><path d="${path}" stroke="var(--chart-line)" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x1}" cy="${y(values[last])}" r="6.5" fill="var(--chart-line)" opacity=".15"/><circle cx="${x1}" cy="${y(values[last])}" r="3.2" fill="var(--chart-line)"/>${labels}<g id="cross"></g></svg><div class="chart-tip" hidden></div>`;
+    plot.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Account equity for ${esc(trader.name)}, ${periodNames[state.period]}, from ${fullMoney.format(values[0])} to ${fullMoney.format(values[last])}"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-line)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--chart-line)" stop-opacity=".015"/></linearGradient></defs>${rows.join("")}<path d="${path} L${x1},${y1} L${x0},${y1} Z" fill="url(#area)"/><path d="${path}" stroke="var(--chart-line)" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x1}" cy="${y(values[last])}" r="6.5" fill="var(--chart-line)" opacity=".15"/><circle cx="${x1}" cy="${y(values[last])}" r="3.2" fill="var(--chart-line)"/>${labels}<g id="cross"></g></svg><div class="chart-tip" hidden></div>`;
     plot.dataset.index=String(last);
   }
   function inspectChart(index) {
@@ -133,7 +143,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     if(!ctx)return;
     ctx.scale(scale,scale);
     const w=bounds.width,h=bounds.height;
-    // A wireframe terrain gives each featured vault a distinct contour.
+    // A wireframe terrain gives each featured trader a distinct contour.
     const phase=state.spot*.57;
     const point=(x,z)=>{
       const peaks = 1.0*Math.exp(-((x-.3)**2/.23+(z+.02)**2/.32))+
@@ -156,18 +166,18 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     }
   }
   function renderSpot() {
-    const candidates=vaults.slice(0,3), selected=candidates[state.spot] || candidates[0];
+    const candidates=featured(), selected=candidates[state.spot] || candidates[0];
     $("spot-pages").innerHTML=candidates.map((v,i)=>`<button class="spot-dot" data-spot="${i}" aria-label="Feature ${esc(v.name)}" aria-pressed="${v.id===selected.id}"></button>`).join("");
-    $("spot-content").innerHTML=`<div class="spot-index">#${String(state.spot+1).padStart(2,"0")} BY TRACKED TVL</div><h2>${esc(selected.name)}</h2><div class="spot-stats"><div><span>Vault TVL</span><strong>${money(selected.tvl)}</strong></div><div><span>Capital share</span><strong>${percent(selected.tvl/totalCapital())}</strong></div></div><div class="spot-bottom"><button class="spot-action" data-detail="${selected.id}">${icon("detail")}View vault</button><small>${shortId(selected.id)}</small></div>`;
+    $("spot-content").innerHTML=`<div class="spot-index">#${String(state.spot+1).padStart(2,"0")} BY 30D VOLUME</div><h2>${esc(selected.name)}</h2><div class="spot-stats"><div><span>Account equity</span><strong>${money(selected.equity)}</strong></div><div><span>30D P&amp;L</span><strong>${money(D.change(selected),true)}</strong></div></div><div class="spot-bottom"><button class="spot-action" data-detail="${selected.id}">${icon("detail")}View trader</button><small>${shortId(selected.id)}</small></div>`;
     terrain();
   }
   $("spot-pages").addEventListener("click",e=>{
     const b=e.target.closest("[data-spot]");if(!b)return;
-    state.spot=Number(b.dataset.spot);renderSpot();$("spot-pages").querySelector(`[data-spot="${state.spot}"]`).focus({preventScroll:true});
+    state.spot=Number(b.dataset.spot);renderSpot();renderChart();$("spot-pages").querySelector(`[data-spot="${state.spot}"]`).focus({preventScroll:true});
   });
   const colors=[["#9a3b1d","#f8d7c5"],["#285d46","#d6e8d9"],["#50574c","#e2e5d9"],["#834727","#efdbc6"],["#384c46","#d5e3dd"]];
   function avatar(v) {
-    const index=vaults.indexOf(v),[accent,tint]=colors[index%colors.length];
+    const index=traders.indexOf(v),[accent,tint]=colors[index%colors.length];
     const patterns=[
       '<path d="M4 17V9h3v8zm5 0V5h3v12zm5 0V2h3v15z" fill="currentColor"/>',
       '<path d="m3 15 4-7 4 6 4-10 5 11-5-3-4 7-5-6z" fill="currentColor"/>',
@@ -183,97 +193,134 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     return `<svg class="spark ${signClass(D.change(v))}" viewBox="0 0 76 24" aria-label="Monthly profit and loss trend"><polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
   function renderTable() {
-    const watch=state.view==="watchlist", listed=vaults.filter(v=>!watch || saved.has(v.id));
+    const watch=state.view==="watchlist", listed=traders.filter(v=>!watch || saved.has(v.id));
     const query=state.query.trim().toLowerCase();
     const rows=listed.filter(v=>v.name.toLowerCase().includes(query)||v.id.includes(query));
     if(state.sort==="name") rows.sort((a,b)=>a.name.localeCompare(b.name));
     else if(state.sort==="pnl")rows.sort((a,b)=>D.change(b)-D.change(a));
-    else if(state.sort==="apr")rows.sort((a,b)=>(b.apr??-Infinity)-(a.apr??-Infinity));
-    else rows.sort((a,b)=>b.tvl-a.tvl);
+    else if(state.sort==="volume")rows.sort((a,b)=>b.volume-a.volume);
+    else rows.sort((a,b)=>b.equity-a.equity);
+    const missing = watch ? [...saved].filter(id => !traders.some(t => t.id === id)) : [];
+    for (const id of missing.filter(id => id.includes(query))) rows.push({id, missing:true});
     const max=Math.max(1,Math.ceil(rows.length/pageSize));
     state.page=Math.min(state.page,max);
     const offset=(state.page-1)*pageSize, visible=rows.slice(offset,offset+pageSize);
-    $("directory-title").textContent=watch?"Saved vaults":"Vault explorer";
-    $("table-count").textContent=String(listed.length);
-    $("vault-rows").innerHTML=visible.map(v=>{
+    $("directory-title").textContent=watch?"Saved traders":"Trader directory";
+    $("table-count").textContent=String(listed.length+missing.length);
+    $("trader-rows").innerHTML=visible.map(v=>{
+      if (v.missing) return `<tr><td class="rank">–</td><td><button class="row-name" data-lookup="${v.id}">${shortId(v.id)}</button></td><td colspan="4">Open this saved address to load its trader profile.</td><td class="save-cell"><button class="icon-btn saved" data-save="${v.id}" aria-label="Remove ${v.id} from watchlist">${icon("bookmark")}</button></td></tr>`;
       const active=saved.has(v.id), pnl=D.change(v);
-      return `<tr><td class="rank">${String(vaults.indexOf(v)+1).padStart(2,"0")}</td><td><button class="row-name" data-detail="${v.id}">${avatar(v)}<span><strong>${esc(v.name)}</strong><small>${shortId(v.id)}</small></span></button></td><td class="number">${money(v.tvl)}</td><td class="number ${signClass(pnl)}">${money(pnl,true)}</td><td class="number ${signClass(v.apr)}">${percent(v.apr)}</td><td class="spark-cell">${spark(v)}</td><td class="save-cell"><button class="icon-btn ${active?"saved":""}" data-save="${v.id}" aria-pressed="${active}" aria-label="${active?"Remove":"Save"} ${esc(v.name)} ${active?"from":"to"} watchlist">${icon("bookmark")}</button></td></tr>`;
+      return `<tr><td class="rank">${String(offset+visible.indexOf(v)+1).padStart(2,"0")}</td><td><button class="row-name" data-detail="${v.id}">${avatar(v)}<span><strong>${esc(v.name)}</strong><small>${shortId(v.id)}</small></span></button></td><td class="number">${money(v.equity)}</td><td class="number ${signClass(pnl)}">${money(pnl,true)}</td><td class="number">${money(v.volume)}</td><td class="spark-cell">${spark(v)}</td><td class="save-cell"><button class="icon-btn ${active?"saved":""}" data-save="${v.id}" aria-pressed="${active}" aria-label="${active?"Remove":"Save"} ${esc(v.name)} ${active?"from":"to"} watchlist">${icon("bookmark")}</button></td></tr>`;
     }).join("");
     $("empty").hidden=rows.length>0;
-    $("empty").textContent=query?"No vaults match your search.":watch?"Save a vault in the explorer to see it here.":"No vaults available.";
-    $("page-info").textContent=rows.length?`Showing ${offset+1}–${offset+visible.length} of ${rows.length} vaults`:"0 vaults";
+    $("empty").textContent=query?"No traders match your search.":watch?"Save a trader in the explorer to see it here.":"No traders available.";
+    if (!watch && !rows.length && D.validId(query)) {
+      const button=document.createElement("button");
+      button.className="outline";button.dataset.lookup=query;button.textContent="Look up trader on Hyperliquid";
+      $("empty").replaceChildren(button);
+    }
+    $("page-info").textContent=rows.length?`Showing ${offset+1}–${offset+visible.length} of ${rows.length} traders`:"0 traders";
     $("pagination").innerHTML=max>1?Array.from({length:max},(_,i)=>`<button class="page-btn" data-page="${i+1}" aria-label="Page ${i+1}" ${state.page===i+1?'aria-current="page"':""}>${i+1}</button>`).join(""):"";
-    $("nav-count").textContent=String(vaults.filter(v=>saved.has(v.id)).length)||"";
+    $("nav-count").textContent=String(saved.size)||"";
     if ($("nav-count").textContent==="0") $("nav-count").textContent="";
   }
   function renderCompare() {
-    const defaults=vaults.slice(0,2).map(v=>v.id);
-    const pair=state.pair.map(id=>vaults.find(v=>v.id===id)?.id);
+    const defaults=traders.slice(0,2).map(v=>v.id);
+    const pair=state.pair.map(id=>traders.find(v=>v.id===id)?.id);
     state.pair=[pair[0]||defaults[0],pair[1]||defaults[1]];
-    if(state.pair[0]===state.pair[1]) state.pair[1]=vaults.find(v=>v.id!==state.pair[0])?.id;
-    const [a,b]=state.pair.map(id=>vaults.find(v=>v.id===id));
-    if(!a||!b){$("comparison").textContent="Two vaults are needed for comparison.";return;}
-    const picks=[a,b].map((v,i)=>`<label class="pick">Vault ${i+1}<select data-pick="${i}">${vaults.map(x=>`<option value="${x.id}" ${x.id===v.id?"selected":""} ${x.id===state.pair[1-i]?"disabled":""}>${esc(x.name)}</option>`).join("")}</select>${icon("down")}</label>`).join("");
+    if(state.pair[0]===state.pair[1]) state.pair[1]=traders.find(v=>v.id!==state.pair[0])?.id;
+    const [a,b]=state.pair.map(id=>traders.find(v=>v.id===id));
+    if(!a||!b){$("comparison").textContent="Two traders are needed for comparison.";return;}
+    const picks=[a,b].map((v,i)=>`<label class="pick">Trader ${i+1}<select data-pick="${i}">${traders.map(x=>`<option value="${x.id}" ${x.id===v.id?"selected":""} ${x.id===state.pair[1-i]?"disabled":""}>${esc(x.name)}</option>`).join("")}</select>${icon("down")}</label>`).join("");
     const metrics=[
-      ["Total value locked",v=>fullMoney.format(v.tvl)],
-      ["Share of tracked capital",v=>percent(v.tvl/totalCapital())],
+      ["Account equity",v=>fullMoney.format(v.equity)],
+      ["30D volume",v=>money(v.volume)],
       ["24H P&L",v=>money(D.change(v,"day"),true)],
       ["7D P&L",v=>money(D.change(v,"week"),true)],
       ["30D P&L",v=>money(D.change(v),true)],
-      ["Reported APR",v=>percent(v.apr)],
       ["30D P&L trend",v=>spark(v)]
     ];
-    $("comparison").innerHTML=`<section class="panel compare-panel"><div class="panel-title">${icon("compare")}<h2>Side-by-side comparison</h2></div><div class="compare-picks">${picks}</div><table class="compare-table"><thead><tr><th>Metric</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${metrics.map(([label,fn])=>`<tr><td>${label}</td><td>${fn(a)}</td><td>${fn(b)}</td></tr>`).join("")}</tbody></table><p class="compare-caption">P&L measures each entire vault in US dollars. Vault size affects the dollar gain or loss.</p></section>`;
+    $("comparison").innerHTML=`<section class="panel compare-panel"><div class="panel-title">${icon("compare")}<h2>Side-by-side comparison</h2></div><div class="compare-picks">${picks}</div><table class="compare-table"><thead><tr><th>Metric</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${metrics.map(([label,fn])=>`<tr><td>${label}</td><td>${fn(a)}</td><td>${fn(b)}</td></tr>`).join("")}</tbody></table><p class="compare-caption">P&L is the dollar change in trading profit over each period. Equity also changes with deposits and withdrawals.</p></section>`;
   }
   function showModal(type,body) {
+    if(type!=="TRADER PROFILE")dialogTrader=null;
     $("dialog-type").textContent=type;$("dialog-body").innerHTML=body;
     if(!$("dialog").open) $("dialog").showModal();
   }
-  let dialogVault=null;
+  let dialogTrader=null;
+  let lookupVersion=0;
+  function persistProfiles() {
+    return D.write("traders.profiles.v1",[...extraProfiles.values()].filter(t=>saved.has(t.id)));
+  }
+  async function resolveTrader(address, refresh=false) {
+    const id=address.toLowerCase(), known=traders.find(t=>t.id===id);
+    if(known && !refresh)return known;
+    const profile=await D.loadTrader(id);
+    extraProfiles.set(id,profile);
+    traders=directory();
+    if(saved.has(id))persistProfiles();
+    renderTable();
+    return profile;
+  }
+  async function lookup(address, refresh=false) {
+    if(!D.validId(address))return;
+    const id=address.toLowerCase();
+    if(!refresh && traders.some(t=>t.id===id)){details(id);return;}
+    const ticket=++lookupVersion;
+    dialogTrader=id;
+    showModal("TRADER PROFILE","<h2>Loading trader profile</h2><p>Reading this wallet’s public Hyperliquid portfolio…</p>");
+    const active=()=>ticket===lookupVersion && dialogTrader===id && $("dialog").open && !$("dashboard").hidden;
+    try {
+      await resolveTrader(id,refresh);
+      if(active())details(id);
+    } catch(error) {
+      if(active())showModal("TRADER PROFILE",`<h2>Profile unavailable</h2><p>${esc(error.message || "The portfolio could not be loaded.")}</p><button class="outline" data-lookup="${id}" data-refresh="${refresh}">Try again</button>`);
+    }
+  }
   function details(id) {
-    const v=vaults.find(row=>row.id===id);if(!v)return;
-    dialogVault=id;
+    const v=traders.find(row=>row.id===id);if(!v)return;
+    dialogTrader=id;
     const pnl=D.change(v), active=saved.has(id);
-    const fields=[["Total value locked",money(v.tvl)],["30D net P&L",money(pnl,true)],["Reported APR",percent(v.apr)],["Capital share",percent(v.tvl/totalCapital())]];
-    showModal("VAULT PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare vault</button><button class="outline" data-reference="${id}">Use in Token studio</button><a href="https://app.hyperliquid.xyz/vaults/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
+    const fields=[["Account equity",money(v.equity)],["24H trading P&L",money(D.change(v,"day"),true)],["30D trading P&L",money(pnl,true)],["30D volume",money(v.volume)]];
+    showModal("TRADER PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><p>Portfolio checked ${esc(new Date(v.asOf).toUTCString())}.</p><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare trader</button><button class="outline" data-reference="${id}">Create linked token</button>${extraProfiles.has(id)?`<button class="outline" data-lookup="${id}" data-refresh="true">Refresh profile</button>`:""}<a href="https://app.hyperliquid.xyz/explorer/address/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
   }
   function methodology() {
-    dialogVault=null;
-    showModal("DATA SOURCE",`<h2>About these figures</h2><p>Pairform tracks the ${vaults.length} largest open Hyperliquid vaults by total value locked (TVL). Child vaults are excluded to avoid counting their parent’s capital twice.</p><p>The chart adds up the current group’s historical account values at common UTC times. Deposits, withdrawals and trading gains all affect TVL. P&L comes from each vault’s trading history. APR is the annualized rate reported by Hyperliquid.</p><p>This snapshot was retrieved on ${esc(new Date(snapshot.asOf).toUTCString())}. Refresh data requests a new snapshot directly from Hyperliquid. Your watchlist and last successful refresh are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Vault statistics feed</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
+    dialogTrader=null;
+    showModal("DATA SOURCE",`<h2>About these figures</h2><p>The featured list contains ${snapshot.traders.length} public wallets selected from Hyperliquid’s leaderboard by 30-day volume when this directory was created. Refresh updates these same wallets. Search a full address to look up another account.</p><p>The chart shows the featured wallet’s account equity. P&amp;L measures the change in its cumulative trading profit. The figures describe the wallet’s activity. Pairform tokens use a trader address as a public reference and confer no rights to its assets or returns.</p><p>Featured portfolios checked ${esc(new Date(snapshot.asOf).toUTCString())}. Saved profiles and your watchlist are stored in this browser.</p><div class="dialog-actions"><a href="${D.feed}" target="_blank" rel="noopener noreferrer">Hyperliquid leaderboard data</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" target="_blank" rel="noopener noreferrer">API documentation</a></div>`);
   }
   function toggleSaved(id) {
     const wasSaved=saved.has(id);
     if(wasSaved)saved.delete(id);else saved.add(id);
-    const persisted=D.write("watchlist",[...saved]);
+    const persisted=D.write("watchlist",[...saved]) && persistProfiles();
     renderTable();
-    if($("dialog").open && dialogVault===id) {details(id);$("dialog-body").querySelector("[data-save]")?.focus();}
-    else $("vault-rows").querySelector(`[data-save="${id}"]`)?.focus({preventScroll:true});
+    if($("dialog").open && dialogTrader===id) {details(id);$("dialog-body").querySelector("[data-save]")?.focus();}
+    else $("trader-rows").querySelector(`[data-save="${id}"]`)?.focus({preventScroll:true});
     notify(persisted ? wasSaved?"Removed from watchlist":"Saved to watchlist":"Watchlist updated for this tab. Browser storage is unavailable.");
   }
   function render() {
     const pageInfo={
-      overview:["Market overview","Capital flows and performance across Hyperliquid’s largest vaults."],
-      vaults:["Vault explorer","Find and rank the largest open Hyperliquid vaults."],
+      overview:["Trader discovery","Explore active Hyperliquid wallets and choose a trader to reference in your own token."],
+      traders:["Trader directory","Compare wallet equity, trading profit and volume. Open a profile to create a linked token."],
       markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
       chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
-      tokenize:["Tokenize","Test your fixed-supply token on HyperEVM, then launch the verified design on mainnet."],
-      issuances:["My tokens","Testnet and mainnet deployments submitted by your connected wallet in this browser."],
-      compare:["Compare vaults","Inspect capital, trading results and annualized rates side by side."],
-      watchlist:["Watchlist","Your saved vaults, stored in this browser."]
+      tokenize:["Tokenize","Choose a trader wallet, test its linked token, then launch the same design on mainnet."],
+      issuances:["My tokens","Revisit the tokens you issued, their trader profiles and their on-chain deployments."],
+      compare:["Compare traders","See how two wallets traded over the same day, week and month."],
+      watchlist:["Watchlist","Your saved traders, stored in this browser."]
     };
     const [title,intro]=pageInfo[state.view];
-    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",tokenize:"Token studio",issuances:"Token studio"})[state.view] || "Vault analytics";
+    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",tokenize:"Token studio",issuances:"Token studio"})[state.view] || "Wallet research";
     document.title=`${title} · Pairform`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
-    $("snapshot-time").textContent="Snapshot "+stamp();
+    $("snapshot-time").textContent="Featured · "+stamp();
     $("overview").hidden=state.view!=="overview";
     $("comparison").hidden=state.view!=="compare";
-    $("directory").hidden=!["overview","vaults","watchlist"].includes(state.view);
+    $("directory").hidden=!["overview","traders","watchlist"].includes(state.view);
     $("markets-view").hidden=state.view!=="markets";
     $("chain-view").hidden=state.view!=="chain";
     $("studio-view").hidden=state.view!=="tokenize";
     $("issuances-view").hidden=state.view!=="issuances";
-    document.querySelector(".refresh-group").hidden=!["overview","vaults","watchlist","compare"].includes(state.view);
+    document.querySelector(".refresh-group").hidden=!["overview","traders","watchlist","compare"].includes(state.view);
     document.querySelectorAll("nav a").forEach(a=>{const on=a.dataset.nav===state.view;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
     if(state.view==="overview"){renderMetrics();renderChart();renderSpot();}
     if(state.view==="compare")renderCompare();
@@ -284,7 +331,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     if ($("dashboard").hidden) return;
     const name=location.hash.slice(1);
     if(name==="content"){render();return;}
-    state.view=pages.includes(name)?name:"overview";
+    state.view=name==="vaults"?"traders":pages.includes(name)?name:"overview";
     state.page=1;state.query="";$("search").value="";
     render();
   }
@@ -292,31 +339,36 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   document.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.dataset.detail)details(b.dataset.detail);
+    if(b.dataset.lookup)lookup(b.dataset.lookup,b.dataset.refresh==="true");
     if(b.dataset.save)toggleSaved(b.dataset.save);
     if(b.dataset.reference){studio.setReference(b.dataset.reference);$("dialog").close();location.hash="tokenize";}
-    if(b.dataset.compare){state.pair=[b.dataset.compare,vaults.find(v=>v.id!==b.dataset.compare)?.id];$("dialog").close();location.hash="compare";}
+    if(b.dataset.compare){state.pair=[b.dataset.compare,traders.find(v=>v.id!==b.dataset.compare)?.id];$("dialog").close();location.hash="compare";}
     if(b.dataset.page){state.page=Number(b.dataset.page);renderTable();$("pagination").querySelector(`[data-page="${state.page}"]`)?.focus({preventScroll:true});}
   });
   $("search").addEventListener("input",e=>{state.query=e.target.value;state.page=1;renderTable();});
   $("sort").addEventListener("change",e=>{state.sort=e.target.value;state.page=1;renderTable();});
   $("comparison").addEventListener("change",e=>{if(e.target.matches("[data-pick]")){const i=Number(e.target.dataset.pick);state.pair[i]=e.target.value;renderCompare();$("comparison").querySelector(`[data-pick="${i}"]`).focus();}});
+  $("own-profile").onclick=()=>{
+    $("account-menu").open=false;
+    lookup(window.PairformWallet.account);
+  };
   $("method").onclick=methodology;
   $("close").onclick=()=>$("dialog").close();
   $("dialog").addEventListener("click",e=>{if(e.target===$("dialog")){const r=$("dialog").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$("dialog").close();}});
-  $("dialog").addEventListener("close",()=>{dialogVault=null;});
+  $("dialog").addEventListener("close",()=>{dialogTrader=null;});
   $("refresh").addEventListener("click",async()=>{
     const button=$("refresh"),label=button.querySelector("span");
     if(button.disabled)return;
     button.disabled=true;label.textContent="Refreshing…";
     try{
-      const next=await D.refresh((done,total)=>{if(button.disabled)label.textContent=`Loading ${done}/${total}`;});
-      snapshot=next;vaults=next.vaults;state.spot=0;
-      const stored=D.write("snapshot.v1",next);render();notify(stored?"Vault data refreshed":"Data refreshed for this tab. Browser storage is unavailable.");
+      const next=await D.refresh(window.TRADER_SNAPSHOT.traders.map(t=>t.id),(done,total)=>{if(button.disabled)label.textContent=`Loading ${done}/${total}`;});
+      snapshot=next;traders=directory();state.spot=0;
+      const stored=D.write("traders.snapshot.v1",next);render();notify(stored?"Trader data refreshed":"Data refreshed for this tab. Browser storage is unavailable.");
     }catch{notify("Refresh unavailable. Showing the last complete snapshot.");}
     finally{button.disabled=false;label.textContent="Refresh data";}
   });
-  const studio=window.PairformStudio.init({esc,notify});
-  const workspace=window.PairformWorkspace.init({vaults:()=>vaults,details,esc,modal:showModal,pages,studio});
+  const studio=window.PairformStudio.init({esc,notify,resolveTrader});
+  const workspace=window.PairformWorkspace.init({traders:()=>traders,details,lookup,esc,modal:showModal,pages,studio});
   new ResizeObserver(()=>{if(state.view==="overview"){renderChart();terrain();}}).observe($("plot"));
   window.addEventListener("pairform:open",route);
   route();

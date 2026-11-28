@@ -1,6 +1,6 @@
 (()=> {
   "use strict";
-  function init({vaults,details,esc,modal,pages,studio}) {
+  function init({traders,details,lookup,esc,modal,pages,studio}) {
     const $=id=>document.getElementById(id),feed=window.PairformFeed;
     const search=$("search-dialog"),menu=$("menu-dialog"),query=$("workspace-query");
     const accountMenu=$("account-menu"),rail=$("rail-nav");
@@ -61,18 +61,18 @@
       $("chain-meta").textContent=`${feed.status.chain} · Latest block sampled every 6 seconds${block?" · Last block "+time(block.time*1000)+" UTC":""}`;
       $("block-rows").innerHTML=feed.blocks.map(b=>`<tr><td><a target="_blank" rel="noopener noreferrer" class="inline-link" href="https://hyperevmscan.io/block/${b.number}">#${b.number.toLocaleString("en-US")}</a></td><td>${time(b.time*1000)}</td><td>${b.count}</td><td>${b.gas===null?"—":b.gas.toLocaleString("en-US")}</td><td>${b.baseFee===null?"—":(b.baseFee/1e9).toLocaleString("en-US",{maximumFractionDigits:5})+" gwei"}</td></tr>`).join("");
     }
-    const pageNames={overview:"Overview",vaults:"Vault explorer",markets:"Markets",chain:"Chain activity",compare:"Compare vaults",watchlist:"Watchlist",tokenize:"Tokenize",issuances:"My tokens"};
+    const pageNames={overview:"Overview",traders:"Trader directory",markets:"Markets",chain:"Chain activity",compare:"Compare traders",watchlist:"Watchlist",tokenize:"Tokenize",issuances:"My tokens"};
     let actions=[];
     function results(){
       const q=query.value.toLowerCase().trim();
       const groups=[
         ["Pages",pages.filter(k=>!q||pageNames[k].toLowerCase().includes(q)).map(k=>[pageNames[k],"Open page",()=>{location.hash=k;}])],
-        ["Vaults",vaults().filter(v=>!q||v.name.toLowerCase().includes(q)||v.id.toLowerCase().includes(q)).slice(0,q?8:3).map(v=>[v.name,v.id.slice(0,8)+"…"+v.id.slice(-5),()=>details(v.id)])],
+        ["Traders",traders().filter(v=>!q||v.name.toLowerCase().includes(q)||v.id.toLowerCase().includes(q)).slice(0,q?8:3).map(v=>[v.name,v.id.slice(0,8)+"…"+v.id.slice(-5),()=>details(v.id)])],
         ["Markets",feed.markets.filter(m=>!q||m.symbol.toLowerCase().includes(q)).slice(0,q?8:3).map(m=>[m.symbol+" perpetual",price(m.price),()=>showMarket(m.symbol)])]
       ];
-      if(/^0x[a-f0-9]{40}$/.test(q))groups.push(["Token studio",[[q,"Use as reference wallet",()=>{studio.setReference(q);location.hash="tokenize";}]]]);
+      if(/^0x[a-f0-9]{40}$/.test(q) && !traders().some(t=>t.id===q))groups.unshift(["Wallet lookup",[[q,"Open trader profile",()=>lookup(q)]]]);
       actions=[];
-      $("workspace-results").innerHTML=groups.filter(([,rows])=>rows.length).map(([title,rows])=>`<div class="result-group"><h3>${title}</h3>${rows.map(([name,subtitle,action])=>{const idx=actions.push(action)-1;return `<button data-result="${idx}" type="button"><strong>${esc(name)}</strong><small>${esc(subtitle)}</small></button>`;}).join("")}</div>`).join("")||'<p class="empty">No matching vaults, markets, or pages.</p>';
+      $("workspace-results").innerHTML=groups.filter(([,rows])=>rows.length).map(([title,rows])=>`<div class="result-group"><h3>${title}</h3>${rows.map(([name,subtitle,action])=>{const idx=actions.push(action)-1;return `<button data-result="${idx}" type="button"><strong>${esc(name)}</strong><small>${esc(subtitle)}</small></button>`;}).join("")}</div>`).join("")||'<p class="empty">No matching traders, markets, or pages.</p>';
     }
     function openSearch(){if($("dashboard").hidden)return;if(menu.open)menu.close();if($("dialog").open)$("dialog").close();accountMenu.open=false;query.value="";results();if(!search.open)search.showModal();query.focus();}
     $("open-search").onclick=openSearch;$("close-search").onclick=()=>search.close();
