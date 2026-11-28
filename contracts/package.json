@@ -1,0 +1,17 @@
+{
+  "name": "pairform-token-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test contract.test.mjs"
+  },
+  "devDependencies": {
+    "@ethereumjs/vm": "8.1.1",
+    "@ethereumjs/util": "9.1.0",
+    "@openzeppelin/contracts": "5.4.0",
+    "esbuild": "0.25.12",
+    "ethers": "6.15.0",
+    "solc": "0.8.30"
+  }
+}

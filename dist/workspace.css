@@ -1,0 +1,139 @@
+
+.entry-connect {position:absolute; top:clamp(22px,3.7vw,48px); right:clamp(22px,4.3vw,72px); min-height:36px; background:#212421}
+#dashboard {--rail-size:210px; display:grid; grid-template-columns:var(--rail-size) minmax(0,1fr); min-height:100vh}
+.rail {height:100vh; height:100dvh; position:sticky; top:0; display:flex; flex-direction:column; padding:23px 12px 16px; border-right:1px solid var(--line); background:#161917; overflow:auto}
+.rail>.brand {margin:0 10px 29px}
+#rail-nav {display:flex; flex-direction:column; align-items:stretch; gap:3px; margin:0; padding:0; width:100%}
+.rail-label {margin:17px 12px 6px; font:600 .7rem/1.4 var(--mono); text-transform:uppercase; letter-spacing:.09em; color:#9ca79d}
+#rail-nav .rail-label:first-child {margin-top:2px}
+#rail-nav a {justify-content:flex-start; font-size:.88rem; padding:9px 11px; gap:11px; line-height:1.4}
+#rail-nav a.active {background:#382a23; border-color:#594035; color:var(--accent-text)}
+#rail-nav a.active::before {content:""; position:absolute; left:0; height:15px; width:3px; background:var(--orange); border-radius:0 3px 3px 0}
+#rail-nav a {position:relative}
+#nav-count {margin-left:auto}
+.rail-foot {margin:auto 8px 0; padding:23px 3px 0; display:flex; align-items:center; gap:9px; color:var(--muted); font-size:.83rem}
+.rail-foot i {color:var(--mint)}
+.rail-foot svg {width:23px}
+.work-area {min-width:0}
+.workspace-header {position:sticky; top:0; z-index:5; background:#171a18; border-bottom:1px solid var(--line)}
+.market-tape {display:flex; align-items:center; gap:0; width:100%; min-height:33px; font: .75rem/1.3 var(--mono); color:#d8dfd6; background:#101311; border-bottom:1px solid #2b302b}
+#market-status {position:relative; flex:none; padding:0 13px; font:600 .64rem/1.3 var(--mono); text-transform:uppercase; letter-spacing:.07em; color:var(--muted)}
+#market-status[data-live=true] {color:var(--mint)}
+#market-status[data-live=true]::before {content:""; display:inline-block; width:5px; height:5px; background:currentColor; border-radius:50%; margin-right:6px; vertical-align:middle}
+.tape-window {overflow:hidden; min-width:0; flex:1; border-left:1px solid var(--line); padding-left:8px}
+#tape-track {display:flex; align-items:center; width:max-content}
+#tape-track.moving {animation:tape-scroll 44s linear infinite}
+#tape-track.paused,.tape-window:focus-within #tape-track,.tape-window:hover #tape-track {animation-play-state:paused}
+@keyframes tape-scroll {to {transform:translateX(-50%)}}
+.tape-set {display:flex}
+.tape-set button {display:flex; align-items:center; gap:8px; padding:7px 15px; line-height:1.3; font:inherit; border-right:1px solid #2c332e}
+.tape-set b {font-weight:650; color:var(--text)}
+.tape-set em {font-style:normal}
+#tape-toggle {flex:none; padding:3px 12px; color:var(--muted); font-size:.78rem}
+.command-bar {display:flex; align-items:center; gap:12px; padding:11px clamp(16px,2.6vw,42px); min-height:62px}
+.command-search {display:flex; gap:9px; align-items:center; padding:8px 11px; font-size:.85rem; color:var(--muted); background:#202421; border:1px solid #373c37; border-radius:8px; min-width:0; width:min(400px,42%); text-align:left}
+.command-search span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.command-search kbd {margin-left:auto; color:#acb3a9; border:1px solid #494e46; border-radius:4px; font:.66rem var(--mono); padding:3px; white-space:nowrap}
+.chain-chip {display:inline-flex; align-items:center; gap:6px; margin-left:auto; color:#bdcbbd; font:.74rem var(--mono); white-space:nowrap}
+.chain-chip .icon {width:14px}
+.tokenize-cta {display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--orange); color:#211912; border:1px solid #ff835c; border-radius:7px; min-height:37px; padding:7px 15px; font-weight:700; font-size:.87rem}
+.tokenize-cta:hover {background:#ff906d}
+.tokenize-cta .icon {height:16px; width:16px}
+#account-menu {position:relative; flex:none}
+#account-menu summary {display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid var(--line); border-radius:7px; list-style:none; cursor:pointer; color:var(--text); background:#222824}
+#account-menu summary::-webkit-details-marker {display:none}
+#account-menu summary:focus-visible {outline:2px solid var(--accent-text)}
+#account-menu summary .icon {width:13px; height:13px}
+.account-actions {position:absolute; top:calc(100% + 8px); right:0; min-width:195px; max-width:min(340px,90vw); display:grid; gap:3px; padding:8px; border-radius:10px; background:#262d27; border:1px solid var(--line); box-shadow:0 14px 36px #0008; z-index:10}
+.account-actions small {font-size:.76rem; color:var(--muted); padding:6px 8px}
+.account-actions button {text-align:left; padding:7px 8px; border-radius:5px; font-size:.88rem; overflow-wrap:anywhere}
+.account-actions button:hover {background:var(--soft)}
+#open-menu {display:none}
+.work-area main {width:calc(100% - clamp(32px,5.2vw,84px)); max-width:1480px; padding-top:28px}
+#menu-dialog {margin:0; min-height:100dvh; width:255px; max-height:100dvh; padding:16px; border-radius:0; border-left:0; overflow:auto}
+#menu-dialog .dialog-head {margin-bottom:20px}
+#search-dialog {padding:0; width:min(570px,calc(100% - 28px)); background:#1d231f}
+.palette-input {display:flex; align-items:center; gap:11px; padding:13px 16px; border-bottom:1px solid var(--line)}
+.palette-input input {flex:1; min-width:0; padding:8px 4px; border:0; background:none; color:var(--text); font-size:1rem}
+#workspace-results {max-height:min(59vh,460px); overflow:auto; padding:5px 8px 11px}
+.result-group h3 {font:600 .7rem var(--mono); text-transform:uppercase; letter-spacing:.08em; margin:13px 10px 5px; color:var(--accent-text)}
+.result-group button {width:100%; display:flex; gap:12px; align-items:center; justify-content:space-between; padding:8px 10px; text-align:left; border-radius:5px}
+.result-group button:is(:hover,:focus-visible) {background:#323c33}
+.result-group button strong {font-size:.9rem; font-weight:550; overflow-wrap:anywhere}
+.result-group small {flex:none; color:var(--muted); font:.72rem var(--mono)}
+.streaming-panel {overflow:hidden}
+.feed-meta,.form-note {font-size:.88rem; line-height:1.5; color:var(--muted)}
+.feed-meta {padding:0 20px 15px}
+.streaming-panel table th,.streaming-panel table td {padding-inline:18px; text-align:right}
+.streaming-panel table th:first-child,.streaming-panel table td:first-child {text-align:left}
+.streaming-panel table {font-variant-numeric:tabular-nums}
+.streaming-panel .inline-link,.asset-link {color:var(--accent-text)}
+.asset-link {padding:6px 0; font-weight:650}
+.chain-name,.issue-network {font:.77rem var(--mono); color:var(--mint)}
+.sub-cell {display:block; color:var(--muted); font:.74rem var(--mono); margin-top:3px}
+.studio-grid {display:grid; grid-template-columns:minmax(0,1.55fr) minmax(235px,1fr); gap:16px}
+.studio-form,.review-panel,.issue-preview {padding:22px}
+.studio-form {display:grid; gap:17px}
+.studio-form label {display:grid; gap:6px; color:var(--text); font-size:.9rem}
+.studio-form label small {color:var(--muted); font-size:.76rem}
+.studio-form input {min-width:0; width:100%; font:inherit; padding:10px 12px; border:1px solid #485149; border-radius:7px; background:#151a17; color:var(--text)}
+.field-pair {display:grid; grid-template-columns:1.5fr 1fr; gap:13px}
+.studio-form button {justify-self:start}
+.issue-preview {position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; min-height:295px; background:radial-gradient(ellipse at 78% 12%,#544235,#292a23 52%,#1b221d); border-color:#4c493e}
+.issue-preview h2 {font-size:1.85rem; margin:3px 0; overflow-wrap:anywhere}
+.issue-preview p:not(.rail-label) {color:var(--muted); font-size:.91rem}
+.issue-preview .rail-label {margin:0; color:var(--accent-text)}
+.issue-network {margin-top:20px; border-top:1px solid #4b4a3f; padding-top:13px}
+.token-art {position:relative; width:140px; height:110px; margin:8px auto 26px; transform:rotate(-11deg)}
+.token-art span {position:absolute; inset:0; border:3px solid #ffbc90; border-radius:50%; background:repeating-linear-gradient(89deg,#996244 0 1px,transparent 1px 4px),linear-gradient(135deg,#ffcba3,#b16b4b 62%,#f8a373); box-shadow:0 6px 0 #714d36,0 7px 0 #e0a476; transform:rotateX(39deg)}
+.token-art span:nth-child(2) {top:-9px; bottom:9px}
+.token-art span:last-child {top:-18px; bottom:18px; background:url(mark.svg) center/48% auto no-repeat,linear-gradient(135deg,#efb68c,#9b6b4e 62%,#d7986c)}
+.review-panel {margin-top:16px}
+.review-panel dl {display:grid; grid-template-columns:minmax(120px,.6fr) 1.5fr; gap:10px 13px; font-size:.9rem}
+.review-panel dt {color:var(--muted)}
+.review-panel dd {margin:0; overflow-wrap:anywhere}
+#issue-status {color:var(--muted); font-size:.93rem; margin:13px 0}
+@media(min-width:981px) and (max-width:1210px) {
+  #dashboard {--rail-size:173px}
+  .command-bar {gap:8px}
+  .work-area .visual-grid {grid-template-columns:minmax(0,1.65fr) minmax(235px,1fr)}
+  .work-area .metric {padding:13px}
+}
+@media(max-width:980px) {
+  #dashboard {display:block}
+  #desktop-rail {display:none}
+  #open-menu {display:inline-flex; padding:0 10px; min-height:37px}
+  .command-bar {gap:8px}
+  .command-search {flex:1}
+  .chain-chip {margin:0}
+}
+@media(max-width:650px) {
+  .entry-connect {font-size:.78rem; padding:0 9px}
+  .command-bar {padding:8px 10px; gap:6px}
+  .command-search {padding:0; width:36px; justify-content:center; flex:0 0 36px; min-height:36px}
+  .command-search span,.command-search kbd {display:none}
+  .chain-chip {margin-right:auto; min-width:0; font-size:.65rem; gap:2px}
+  #head-block {overflow:hidden; text-overflow:ellipsis}
+  .chain-chip .icon {display:none}
+  .tokenize-cta {min-height:34px; padding:6px 10px; font-size:.8rem}
+  #account-menu summary {padding:7px 6px}
+  #account-menu summary .icon {display:none}
+  #account-menu summary img {width:16px; height:16px}
+  #market-status {padding:0 7px; font-size:.6rem}
+  .tape-set button {font-size:.72rem}
+  .studio-grid {grid-template-columns:minmax(0,1fr)}
+  .issue-preview {min-height:130px; padding-right:125px}
+  .token-art {position:absolute; top:38px; right:0; width:96px; height:78px; margin:0}
+  .issue-preview h2 {font-size:1.5rem}
+  .issue-network {margin-top:8px}
+  .work-area main {padding-top:20px}
+  .review-panel dl {grid-template-columns:1fr}
+  .review-panel dd {margin-bottom:4px}
+  .streaming-panel table {min-width:590px}
+}
+@media(max-width:460px) {
+  .command-bar {gap:5px; padding-inline:8px}
+  .command-bar .tokenize-cta .icon {display:none}
+  #open-menu {padding:0 8px}
+  #account-menu summary {font-size:.71rem}
+}

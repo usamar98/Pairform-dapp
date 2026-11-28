@@ -7,10 +7,12 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   let vaults = snapshot.vaults;
   const storedList = D.read("watchlist", []);
   const saved = new Set(Array.isArray(storedList) ? storedList.filter(D.validId) : []);
-  const pages = ["overview","compare","watchlist"];
+  const pages = ["overview","vaults","markets","chain","compare","watchlist","tokenize","issuances"];
   const state = {view:"overview", period:"month", spot:0, page:1, sort:"tvl", query:"", pair:[]};
   const pageSize = 6;
   const icons = {
+    menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+    token:'<path d="m12 2 8 4.5v10L12 22l-8-5.5v-10zM4 6.5l8 5L20 6.5M12 12v10"/>',
     overview:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
     compare:'<path d="M4 20h16M6 16V9m6 7V4m6 12v-5"/>',
     bookmark:'<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>',
@@ -233,7 +235,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     dialogVault=id;
     const pnl=D.change(v), active=saved.has(id);
     const fields=[["Total value locked",money(v.tvl)],["30D net P&L",money(pnl,true)],["Reported APR",percent(v.apr)],["Capital share",percent(v.tvl/totalCapital())]];
-    showModal("VAULT PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare vault</button><a href="https://app.hyperliquid.xyz/vaults/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
+    showModal("VAULT PROFILE",`<h2>${esc(v.name)}</h2><div class="detail-addr">${esc(id)}</div><div class="detail-stats">${fields.map(([label,value])=>`<div class="detail-stat"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div><div class="dialog-actions"><button class="outline primary" data-save="${id}" aria-pressed="${active}">${icon("bookmark")}${active?"Remove from watchlist":"Save to watchlist"}</button><button class="outline" data-compare="${id}">Compare vault</button><button class="outline" data-reference="${id}">Use in Token studio</button><a href="https://app.hyperliquid.xyz/vaults/${id}" rel="noopener noreferrer" target="_blank">Open on Hyperliquid</a></div>`);
   }
   function methodology() {
     dialogVault=null;
@@ -251,18 +253,32 @@ window.addEventListener("pairform:open", function initializeDashboard(){
   function render() {
     const pageInfo={
       overview:["Market overview","Capital flows and performance across Hyperliquid’s largest vaults."],
+      vaults:["Vault explorer","Find and rank the largest open Hyperliquid vaults."],
+      markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
+      chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
+      tokenize:["Tokenize","Issue an independent Pairform research token on HyperEVM testnet."],
+      issuances:["My tokens","Testnet deployments submitted by your connected wallet in this browser."],
       compare:["Compare vaults","Inspect capital, trading results and annualized rates side by side."],
       watchlist:["Watchlist","Your saved vaults, stored in this browser."]
     };
     const [title,intro]=pageInfo[state.view];
+    $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet",tokenize:"Token studio",issuances:"Token studio"})[state.view] || "Vault analytics";
     document.title=`${title} · Pairform`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
     $("snapshot-time").textContent="Snapshot "+stamp();
-    $("overview").hidden=state.view!=="overview";$("comparison").hidden=state.view!=="compare";$("directory").hidden=state.view==="compare";
+    $("overview").hidden=state.view!=="overview";
+    $("comparison").hidden=state.view!=="compare";
+    $("directory").hidden=!["overview","vaults","watchlist"].includes(state.view);
+    $("markets-view").hidden=state.view!=="markets";
+    $("chain-view").hidden=state.view!=="chain";
+    $("studio-view").hidden=state.view!=="tokenize";
+    $("issuances-view").hidden=state.view!=="issuances";
+    document.querySelector(".refresh-group").hidden=!["overview","vaults","watchlist","compare"].includes(state.view);
     document.querySelectorAll("nav a").forEach(a=>{const on=a.dataset.nav===state.view;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
     if(state.view==="overview"){renderMetrics();renderChart();renderSpot();}
     if(state.view==="compare")renderCompare();
     renderTable();
+    workspace.render();
   }
   function route() {
     if ($("dashboard").hidden) return;
@@ -277,6 +293,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     const b=e.target.closest("button");if(!b)return;
     if(b.dataset.detail)details(b.dataset.detail);
     if(b.dataset.save)toggleSaved(b.dataset.save);
+    if(b.dataset.reference){studio.setReference(b.dataset.reference);$("dialog").close();location.hash="tokenize";}
     if(b.dataset.compare){state.pair=[b.dataset.compare,vaults.find(v=>v.id!==b.dataset.compare)?.id];$("dialog").close();location.hash="compare";}
     if(b.dataset.page){state.page=Number(b.dataset.page);renderTable();$("pagination").querySelector(`[data-page="${state.page}"]`)?.focus({preventScroll:true});}
   });
@@ -298,6 +315,8 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     }catch{notify("Refresh unavailable. Showing the last complete snapshot.");}
     finally{button.disabled=false;label.textContent="Refresh data";}
   });
+  const studio=window.PairformStudio.init({esc,notify});
+  const workspace=window.PairformWorkspace.init({vaults:()=>vaults,details,esc,modal:showModal,pages,studio});
   new ResizeObserver(()=>{if(state.view==="overview"){renderChart();terrain();}}).observe($("plot"));
   window.addEventListener("pairform:open",route);
   route();

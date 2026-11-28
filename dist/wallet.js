@@ -11,6 +11,14 @@
   const addressLabel = document.getElementById("wallet-address");
   const key = "pairform.walletSession";
   let provider;
+  let account = "";
+  window.PairformWallet = {
+    get account() { return account; },
+    request(args) {
+      if (!account || !provider || dashboard.hidden) return Promise.reject(Error("Connect your wallet first."));
+      return provider.request(args);
+    }
+  };
   let announced;
   let pending = false;
   let revision = 0;
@@ -28,22 +36,28 @@
   function showPending(value) {
     pending = value;
     connect.disabled = value;
+    document.getElementById("header-connect").disabled = value;
     label.textContent = value ? "Connecting…" : "Connect wallet";
   }
 
   function closeWorkspace(message) {
     revision++;
     const wasOpen = !dashboard.hidden;
-    const dialog = document.getElementById("dialog");
-    if (dialog.open) dialog.close();
+    for (const id of ["dialog", "search-dialog", "menu-dialog"]) {
+      const dialog = document.getElementById(id);
+      if (dialog.open) dialog.close();
+    }
+    document.getElementById("account-menu").open = false;
     remember(false);
     showPending(false);
     addressLabel.textContent = "";
+    account = "";
     dashboard.hidden = true;
     entry.hidden = false;
     help.hidden = true;
     status.textContent = message;
     document.title = "Connect wallet · Pairform";
+    window.dispatchEvent(new Event("pairform:close"));
     if (wasOpen) {
       window.scrollTo(0, 0);
       connect.focus({preventScroll: true});
@@ -57,7 +71,10 @@
       return;
     }
     remember(true);
+    const changed = account.toLowerCase() !== address.toLowerCase();
+    account = address;
     addressLabel.textContent = address.slice(0, 6) + "…" + address.slice(-4);
+    if (changed) window.dispatchEvent(new Event("pairform:account"));
     if (!dashboard.hidden) return;
     showPending(false);
     help.hidden = true;
@@ -78,6 +95,7 @@
   function disconnected() {
     if (pending || resume) closeWorkspace("MetaMask disconnected. Connect again to continue.");
   }
+  function networkChanged() { window.dispatchEvent(new Event("pairform:network")); }
 
   function selectProvider() {
     const legacy = window.ethereum;
@@ -86,9 +104,11 @@
     if (!next || next === provider || pending || !dashboard.hidden) return;
     provider?.removeListener?.("accountsChanged", accountsChanged);
     provider?.removeListener?.("disconnect", disconnected);
+    provider?.removeListener?.("chainChanged", networkChanged);
     provider = next;
     provider.on?.("accountsChanged", accountsChanged);
     provider.on?.("disconnect", disconnected);
+    provider.on?.("chainChanged", networkChanged);
     help.hidden = true;
     status.textContent = "";
     if (resume) checkSession();
@@ -142,6 +162,18 @@
   });
 
   document.getElementById("exit-wallet").addEventListener("click", () => closeWorkspace(""));
+  document.getElementById("header-connect").addEventListener("click", () => connect.click());
+  const copy = document.getElementById("copy-wallet");
+  copy.addEventListener("click", async () => {
+    if (!account) return;
+    try {
+      await navigator.clipboard.writeText(account);
+      copy.textContent = "Address copied";
+    } catch {
+      copy.textContent = account;
+    }
+  });
+  document.getElementById("account-menu").addEventListener("toggle", () => { copy.textContent = "Copy wallet address"; });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") checkSession();
   });

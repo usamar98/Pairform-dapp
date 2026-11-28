@@ -10,14 +10,19 @@
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="wallet.css">
+  <link rel="stylesheet" href="workspace.css">
   <script defer src="snapshot.js"></script>
   <script defer src="data.js"></script>
+  <script defer src="feed.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="workspace.js"></script>
   <script defer src="app.js"></script>
   <script defer src="wallet.js"></script>
 </head>
 <body>
   <section class="wallet-entry" id="wallet-entry" aria-labelledby="entry-title">
     <div class="entry-brand brand"><img src="mark.svg?v=pairform" alt="" width="36" height="36">Pairform</div>
+    <button class="entry-connect outline" id="header-connect" type="button"><img src="metamask-fox.svg" width="17" height="17" alt="">Connect wallet</button>
     <div class="entry-center">
       <h1 id="entry-title">Vault <em>analytics</em></h1>
       <p class="entry-description">Connect your wallet to explore Hyperliquid vaults.</p>
@@ -33,18 +38,37 @@
   </section>
   <div id="dashboard" hidden>
   <a class="skip" href="#content">Skip to content</a>
-  <header class="topbar"><div class="bar-inner">
+  <aside id="desktop-rail" class="rail">
     <a class="brand" href="#overview" aria-label="Pairform overview"><img src="mark.svg?v=pairform" width="36" height="36" alt="">Pairform</a>
-    <nav aria-label="Workspace">
+    <nav aria-label="Workspace" id="rail-nav">
+      <span class="rail-label">Workspace</span>
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
+      <a href="#vaults" data-nav="vaults"><i data-icon="layers"></i>Vault explorer</a>
+      <a href="#markets" data-nav="markets"><i data-icon="bars"></i>Markets</a>
+      <a href="#chain" data-nav="chain"><i data-icon="activity"></i>Chain activity</a>
+      <span class="rail-label">Research</span>
       <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
       <a href="#watchlist" data-nav="watchlist"><i data-icon="bookmark"></i>Watchlist<span id="nav-count"></span></a>
+      <span class="rail-label">Token studio</span>
+      <a href="#tokenize" data-nav="tokenize"><i data-icon="token"></i>Tokenize</a>
+      <a href="#issuances" data-nav="issuances"><i data-icon="wallet"></i>My tokens</a>
     </nav>
-    <button class="network wallet-session" id="exit-wallet" type="button" aria-label="Exit wallet session" title="Exit wallet session"><img src="metamask-fox.svg" width="18" height="18" alt=""><span id="wallet-address"></span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button>
-  </div></header>
+    <div class="rail-foot"><i data-icon="network"></i><span>Hyperliquid</span></div>
+  </aside>
+  <div class="work-area">
+  <header class="workspace-header">
+    <div class="market-tape" aria-label="Market price ticker"><span id="market-status">Market feed</span><div class="tape-window"><div id="tape-track">Connecting to Hyperliquid…</div></div><button id="tape-toggle" aria-label="Pause ticker motion" type="button">Ⅱ</button></div>
+    <div class="command-bar">
+      <button type="button" id="open-menu" class="outline" aria-label="Open navigation" aria-haspopup="dialog"><i data-icon="menu"></i></button>
+      <button type="button" class="command-search" id="open-search" aria-label="Search vaults, markets, or pages" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"><i data-icon="search"></i><span>Search vaults, markets, or pages</span><kbd>Ctrl K</kbd></button>
+      <a href="#chain" class="chain-chip" title="View observed HyperEVM blocks"><i data-icon="layers"></i><span id="head-block">HyperEVM</span></a>
+      <a href="#tokenize" class="tokenize-cta"><i data-icon="token"></i><span>Tokenize</span></a>
+      <details id="account-menu"><summary class="wallet-session" aria-label="Connected wallet options"><img src="metamask-fox.svg" width="19" height="19" alt=""><span id="wallet-address"></span><i data-icon="down"></i></summary><div class="account-actions"><small>Connected with MetaMask</small><button id="copy-wallet" type="button">Copy wallet address</button><button id="exit-wallet" type="button">Exit wallet session</button></div></details>
+    </div>
+  </header>
   <main id="content" tabindex="-1">
     <div class="page-head">
-      <div><div class="eyebrow"><span class="signal-bars"></span> VAULT ANALYTICS</div><h1 id="page-title">Market overview</h1><p id="page-intro">Capital flows and performance across Hyperliquid’s largest vaults.</p></div>
+      <div><div class="eyebrow"><span class="signal-bars"></span><span id="section-label">Vault analytics</span></div><h1 id="page-title">Market overview</h1><p id="page-intro">Capital flows and performance across Hyperliquid’s largest vaults.</p></div>
       <div class="refresh-group"><span id="snapshot-time"></span><button id="refresh" class="outline"><i data-icon="refresh"></i><span>Refresh data</span></button></div>
     </div>
     <section id="overview" aria-label="Market overview">
@@ -63,6 +87,30 @@
       </div>
     </section>
     <section id="comparison" hidden></section>
+    <section id="markets-view" class="panel streaming-panel" aria-label="Perpetual markets" hidden>
+      <div class="directory-top"><div class="panel-title"><i data-icon="bars"></i><h2>Perpetual markets</h2></div><label class="search"><i data-icon="search"></i><input id="market-filter" type="search" placeholder="Filter markets" aria-label="Filter markets"></label></div>
+      <p id="markets-meta" class="feed-meta"></p>
+      <div class="table-scroll"><table><thead><tr><th>Asset</th><th>Mark price</th><th>24h change</th><th>24h volume</th><th>Open interest</th><th>Funding / hour</th></tr></thead><tbody id="market-rows"></tbody></table></div>
+      <div class="table-foot"><span id="market-count"></span><button class="outline" type="button" id="market-more" hidden>Show more</button></div>
+    </section>
+    <section id="chain-view" class="panel streaming-panel" aria-label="HyperEVM blocks" hidden>
+      <div class="directory-top"><div class="panel-title"><i data-icon="activity"></i><h2>Recent blocks</h2></div><span class="chain-name">HyperEVM mainnet</span></div>
+      <p class="feed-meta" id="chain-meta"></p>
+      <div class="table-scroll"><table><thead><tr><th>Block</th><th>Time (UTC)</th><th>Transactions</th><th>Gas used</th><th>Base fee</th></tr></thead><tbody id="block-rows"></tbody></table></div>
+    </section>
+    <section id="studio-view" hidden>
+      <div class="studio-grid"><form class="panel studio-form" id="token-form">
+        <div class="panel-title"><i data-icon="token"></i><h2>Token details</h2></div>
+        <div class="field-pair"><label>Token name<input id="token-name" maxlength="48" value="Pairform Research" required></label><label>Symbol<input id="token-symbol" maxlength="8" pattern="[A-Z][A-Z0-9]{0,7}" value="PAIR" required></label></div>
+        <label>Fixed supply<input id="token-supply" inputmode="numeric" pattern="[1-9][0-9]{0,12}" value="1000000" required></label>
+        <label>Reference wallet <small>Optional · public metadata</small><input id="token-reference" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+        <p class="form-note">The creating wallet receives the entire supply. A reference address carries no claim on a vault or its trading returns.</p>
+        <button class="tokenize-cta" id="studio-review" type="submit">Review token</button>
+      </form><div class="panel issue-preview"><div class="token-art" aria-hidden="true"><span></span><span></span><span></span></div><p class="rail-label">Fixed-supply ERC-20</p><h2 id="preview-name">Your token</h2><p id="preview-symbol">Symbol and supply appear here.</p><div class="issue-network">HyperEVM testnet · Chain 998</div></div></div>
+      <div class="panel review-panel" id="issue-review" hidden></div>
+      <p id="issue-status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="issuances-view" class="panel streaming-panel" hidden><div class="directory-top"><div class="panel-title"><i data-icon="wallet"></i><h2>Issuance history</h2></div><a class="inline-link" href="#tokenize">Create token</a></div><div id="issue-history"></div></section>
     <section id="directory" class="panel directory">
       <div class="directory-top"><div class="panel-title"><i data-icon="layers"></i><h2 id="directory-title">Vault explorer</h2><span id="table-count" class="count"></span></div>
         <div class="table-actions"><label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search vaults" aria-label="Search vaults"></label>
@@ -75,6 +123,9 @@
     <footer><span class="footer-brand"><img src="mark.svg?v=pairform" width="19" height="19" alt="">Pairform <b>/</b> Hyperliquid analytics</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
     <noscript>This dashboard needs JavaScript to display the bundled vault data.</noscript>
   </main>
+  </div>
+  <dialog id="menu-dialog" aria-label="Workspace navigation"><div class="dialog-head"><span class="brand"><img src="mark.svg?v=pairform" width="29" height="29" alt="">Pairform</span><button id="close-menu" class="icon-btn" aria-label="Close navigation">×</button></div><div id="mobile-nav"></div></dialog>
+  <dialog id="search-dialog" aria-label="Search Pairform"><div class="palette-input"><i data-icon="search"></i><input id="workspace-query" type="search" placeholder="Search vaults, markets, or pages" aria-label="Workspace search" autocomplete="off"><button class="icon-btn" id="close-search" aria-label="Close search">×</button></div><div id="workspace-results"></div></dialog>
   <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>
   <div id="notice" role="status" aria-live="polite"></div>
   </div>
