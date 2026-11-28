@@ -161,6 +161,12 @@
 .performance-source {display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 14px;color:var(--muted);font-size:.8rem}
 .performance-profile {display:inline-flex;align-items:center;margin-top:8px;padding:2px 0;color:var(--accent-text);font:.76rem var(--mono)}
 .performance-profile:hover {text-decoration:underline}
+.project-token-panel {display:flex;align-items:flex-start;gap:18px;padding:clamp(16px,3vw,30px)}
+.project-token-panel h2 {margin:8px 0}
+.project-token-panel p {color:var(--muted);max-width:60ch}
+.project-token-panel>div {min-width:0}
+#project-contract {display:inline-block;margin-top:8px;overflow-wrap:anywhere;font-family:var(--mono)}
+.project-vault-link {border-top:1px solid var(--line);padding-top:16px;margin-top:22px}
 .top-traders {margin-top:16px;overflow:hidden}
 .top-traders h3 {font-size:1.04rem;font-weight:600}
 .top-traders table {min-width:0;font-variant-numeric:tabular-nums}

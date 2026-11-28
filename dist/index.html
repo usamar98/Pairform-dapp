@@ -20,6 +20,7 @@
   <script defer src="workspace.js"></script>
   <script defer src="vault-market.js"></script>
   <script defer src="vault-ui.js"></script>
+  <script defer src="project-token.js"></script>
   <script defer src="app.js"></script>
   <script defer src="wallet.js"></script>
 </head>
@@ -51,6 +52,7 @@
       <a href="#vtokens" data-nav="vtokens"><i data-icon="token"></i>Vault tokens</a>
       <a href="#markets" data-nav="markets"><i data-icon="bars"></i>Markets</a>
       <a href="#chain" data-nav="chain"><i data-icon="activity"></i>Chain activity</a>
+      <a href="#project-token" data-nav="project-token"><i data-icon="token"></i>Pairform token</a>
       <span class="rail-label">Research</span>
       <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
       <a href="#watchlist" data-nav="watchlist"><i data-icon="bookmark"></i>Watchlist<span id="nav-count"></span></a>
@@ -116,6 +118,19 @@
         <div class="overview-heading"><h2 id="overview-markets-heading">Perpetual markets</h2><span id="overview-market-source"></span><a class="inline-link" href="#markets">All markets</a></div>
         <div class="metrics" id="overview-market-metrics"></div>
       </section>
+    </section>
+    <section id="project-token-view" class="panel project-token-panel" aria-labelledby="project-launch-state" hidden>
+      <img src="mark.svg" width="52" height="52" alt="">
+      <div><span class="chain-name">Montra · Elysium mainnet</span>
+        <h2 id="project-launch-state" aria-live="polite">Checking launch status…</h2>
+        <p id="project-launch-note"></p>
+        <div id="project-market-links" hidden>
+          <a id="project-contract" class="inline-link" target="_blank" rel="noopener noreferrer"></a>
+          <div class="dialog-actions"><a id="project-market" class="outline" target="_blank" rel="noopener noreferrer">View market on Montra ↗</a>
+            <a id="project-receipt" class="inline-link" target="_blank" rel="noopener noreferrer">Launch transaction ↗</a></div>
+        </div>
+        <p class="project-vault-link">Trader vaults use test USDC on HyperEVM testnet. <a class="inline-link" href="#terminal">Open Terminal</a></p>
+      </div>
     </section>
     <section id="comparison" hidden></section>
     <section id="tokenized-view" class="panel streaming-panel" aria-label="Trader-linked contracts" hidden>
