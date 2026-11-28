@@ -50,6 +50,7 @@
 .account-actions button:hover {background:var(--soft)}
 #open-menu {display:none}
 .work-area main {width:calc(100% - clamp(32px,5.2vw,84px)); max-width:1480px; padding-top:28px}
+#content:has(> #overview:not([hidden])):focus-visible {outline:none}
 #menu-dialog {margin:0; min-height:100dvh; width:255px; max-height:100dvh; padding:16px; border-radius:0; border-left:0; overflow:auto}
 #menu-dialog .dialog-head {margin-bottom:20px}
 #search-dialog {padding:0; width:min(570px,calc(100% - 28px)); background:#1d231f}
