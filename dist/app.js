@@ -381,7 +381,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
       "reference-contracts":["Reference contracts","Explore earlier fixed-supply tokens by trader."],
       markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
       chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
-      "project-token":["Project token","Track the project token launch on Elysium mainnet."],
+      "project-token":["Imprint token","Track the Imprint token launch on Elysium mainnet."],
       terminal:["Terminal","Inspect vault backing, share performance and confirmed trades."],
       "legacy-studio":["Reference token studio","Issue a fixed-supply reference token. Vault shares are available in the Terminal."],
       issuances:["My tokens","Revisit the tokens you issued, their trader profiles and their on-chain deployments."],

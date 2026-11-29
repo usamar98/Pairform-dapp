@@ -70,7 +70,7 @@
       ]);
       $("block-rows").innerHTML=feed.blocks.map(b=>`<tr><td><a target="_blank" rel="noopener noreferrer" class="inline-link" href="https://hyperevmscan.io/block/${b.number}">#${b.number.toLocaleString("en-US")}</a></td><td>${time(b.time*1000)}</td><td>${b.count}</td><td>${b.gas===null?"—":b.gas.toLocaleString("en-US")}</td><td>${b.baseFee===null?"—":(b.baseFee/1e9).toLocaleString("en-US",{maximumFractionDigits:5})+" gwei"}</td></tr>`).join("");
     }
-    const pageNames={overview:"Overview",traders:"Trader directory",vtokens:"Vault tokens","reference-contracts":"Reference contracts",markets:"Markets",chain:"Chain activity","project-token":"Project token",compare:"Compare traders",watchlist:"Watchlist",terminal:"Terminal","legacy-studio":"Reference token studio",issuances:"My tokens"};
+    const pageNames={overview:"Overview",traders:"Trader directory",vtokens:"Vault tokens","reference-contracts":"Reference contracts",markets:"Markets",chain:"Chain activity","project-token":"Imprint token",compare:"Compare traders",watchlist:"Watchlist",terminal:"Terminal","legacy-studio":"Reference token studio",issuances:"My tokens"};
     let actions=[];
     function results(){
       const q=query.value.toLowerCase().trim();

@@ -8,7 +8,7 @@ const addr=n=>"0x"+String(n).padStart(40,"0");
 const tx="0x"+"12".repeat(32), pool="0x"+"34".repeat(32);
 const factory=addr(1),token=addr(2),creator=addr(3);
 const event=id("TokenLaunched(address,address,bytes32,uint256,address,bool,uint256,int24,address,bool,uint256,uint256)");
-function rpc({chain="0x1863d",status="0x1",emitter=factory,name="Pairform"}={}){
+function rpc({chain="0x1863d",status="0x1",emitter=factory,name="Imprint"}={}){
   return async(method,params)=>{
     if(method==="eth_chainId")return chain;
     if(method==="eth_getTransactionReceipt")return {transactionHash:tx,status,logs:[{address:emitter,
@@ -25,5 +25,5 @@ test("project market record is bound to the Elysium factory, creator, receipt an
   await assert.rejects(verifyLaunch(tx,creator,rpc({status:"0x0"})),/receipt/);
   await assert.rejects(verifyLaunch(tx,addr(4),rpc()),/creator/);
   await assert.rejects(verifyLaunch(tx,creator,rpc({emitter:addr(4)})),/Montra/);
-  await assert.rejects(verifyLaunch(tx,creator,rpc({name:"Another token"})),/identity/);
+  await assert.rejects(verifyLaunch(tx,creator,rpc({name:"Pairform"})),/identity/);
 });

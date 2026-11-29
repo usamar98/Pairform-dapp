@@ -39,7 +39,7 @@ export async function verifyLaunch(hash,expectedCreator,rpc=read){
     throw Error("Expected one Montra pool launch from the specified creator.");
   const token=events[0].token;
   const [name,symbol]=await Promise.all([call(token,"name"),call(token,"symbol")]);
-  if(name!=="Pairform" || !symbol.trim())throw Error("The launched token does not match the Pairform project identity.");
+  if(name!=="Imprint" || !symbol.trim())throw Error("The launched token does not match the Imprint project identity.");
   return {chainId:99901,launch:{token,creator,symbol,transaction:hash.toLowerCase()}};
 }
 
