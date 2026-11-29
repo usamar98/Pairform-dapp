@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141615">
   <meta name="description" content="Explore trader strategies and deposit test USDC into Imprint vaults that mirror HyperCore perpetual positions and issue redeemable shares.">
   <title>Connect wallet · Imprint</title>
-  <link rel="icon" href="imprint-logo.png" type="image/png" sizes="500x500">
+  <link rel="icon" href="imprint-logo.png?v=orange" type="image/png" sizes="500x500">
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="wallet.css">
@@ -26,7 +26,7 @@
 </head>
 <body>
   <section class="wallet-entry" id="wallet-entry" aria-labelledby="entry-title">
-    <div class="entry-brand brand"><img src="imprint-logo.png" alt="" width="36" height="36">Imprint</div>
+    <div class="entry-brand brand"><img src="imprint-logo.png?v=orange" alt="" width="36" height="36">Imprint</div>
     <button class="entry-connect outline" id="header-connect" type="button"><img src="metamask-fox.svg" width="17" height="17" alt="">Connect wallet</button>
     <div class="entry-center">
       <h1 id="entry-title">Trader <em>vaults</em></h1>
@@ -44,7 +44,7 @@
   <div id="dashboard" hidden>
   <a class="skip" href="#content">Skip to content</a>
   <aside id="desktop-rail" class="rail">
-    <a class="brand" href="#overview" aria-label="Imprint overview"><img src="imprint-logo.png" width="36" height="36" alt="">Imprint</a>
+    <a class="brand" href="#overview" aria-label="Imprint overview"><img src="imprint-logo.png?v=orange" width="36" height="36" alt="">Imprint</a>
     <nav aria-label="Workspace" id="rail-nav">
       <span class="rail-label">Workspace</span>
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
@@ -120,7 +120,7 @@
       </section>
     </section>
     <section id="project-token-view" class="panel project-token-panel" aria-labelledby="project-launch-state" hidden>
-      <img src="imprint-logo.png" width="52" height="52" alt="">
+      <img src="imprint-logo.png?v=orange" width="52" height="52" alt="">
       <div><span class="chain-name">Montra · Elysium mainnet</span>
         <h2 id="project-launch-state" aria-live="polite">Checking launch status…</h2>
         <p id="project-launch-note"></p>
@@ -259,11 +259,11 @@
       <div class="table-scroll"><table><thead><tr><th class="rank-col">#</th><th>Trader wallet</th><th class="number">Equity</th><th class="number">30D P&amp;L</th><th class="number">30D volume</th><th class="trend-col">30D trend</th><th class="save-col"><span class="sr">Watchlist</span></th></tr></thead><tbody id="trader-rows"></tbody></table></div>
       <div id="empty" class="empty" hidden></div><div class="table-foot"><span id="page-info"></span><div id="pagination"></div></div>
     </section>
-    <footer><span class="footer-brand"><img src="imprint-logo.png" width="19" height="19" alt="">Imprint <b>/</b> Trader tokens</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
+    <footer><span class="footer-brand"><img src="imprint-logo.png?v=orange" width="19" height="19" alt="">Imprint <b>/</b> Trader tokens</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
     <noscript>This dashboard needs JavaScript to display the bundled trader data.</noscript>
   </main>
   </div>
-  <dialog id="menu-dialog" aria-label="Workspace navigation"><div class="dialog-head"><span class="brand"><img src="imprint-logo.png" width="29" height="29" alt="">Imprint</span><button id="close-menu" class="icon-btn" aria-label="Close navigation">×</button></div><div id="mobile-nav"></div></dialog>
+  <dialog id="menu-dialog" aria-label="Workspace navigation"><div class="dialog-head"><span class="brand"><img src="imprint-logo.png?v=orange" width="29" height="29" alt="">Imprint</span><button id="close-menu" class="icon-btn" aria-label="Close navigation">×</button></div><div id="mobile-nav"></div></dialog>
   <dialog id="search-dialog" aria-label="Search Imprint"><div class="palette-input"><i data-icon="search"></i><input id="workspace-query" type="search" placeholder="Search traders, markets, or pages" aria-label="Workspace search" autocomplete="off"><button class="icon-btn" id="close-search" aria-label="Close search">×</button></div><div id="workspace-results"></div></dialog>
   <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>
   <div id="notice" role="status" aria-live="polite"></div>
