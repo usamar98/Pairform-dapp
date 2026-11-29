@@ -18,7 +18,7 @@
       if (chainId !== 99901) throw Error();
       if (launch === null) {
         el("project-launch-state").textContent = "Awaiting launch";
-        el("project-launch-note").textContent = "The official contract address and public market will appear here after Pairform confirms its launch.";
+        el("project-launch-note").textContent = "The official contract address and public market will appear here after Imprint verifies the launch transaction.";
         return;
       }
       if (!address.test(launch.token) || !address.test(launch.creator) || !hash.test(launch.transaction) ||

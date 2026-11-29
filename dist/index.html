@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#141615">
-  <meta name="description" content="Explore trader strategies and deposit test USDC into Pairform vaults that mirror HyperCore perpetual positions and issue redeemable shares.">
-  <title>Connect wallet · Pairform</title>
-  <link rel="icon" href="mark.svg?v=pairform" type="image/svg+xml">
+  <meta name="description" content="Explore trader strategies and deposit test USDC into Imprint vaults that mirror HyperCore perpetual positions and issue redeemable shares.">
+  <title>Connect wallet · Imprint</title>
+  <link rel="icon" href="imprint-logo.png" type="image/png" sizes="500x500">
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="wallet.css">
@@ -26,11 +26,11 @@
 </head>
 <body>
   <section class="wallet-entry" id="wallet-entry" aria-labelledby="entry-title">
-    <div class="entry-brand brand"><img src="mark.svg?v=pairform" alt="" width="36" height="36">Pairform</div>
+    <div class="entry-brand brand"><img src="imprint-logo.png" alt="" width="36" height="36">Imprint</div>
     <button class="entry-connect outline" id="header-connect" type="button"><img src="metamask-fox.svg" width="17" height="17" alt="">Connect wallet</button>
     <div class="entry-center">
       <h1 id="entry-title">Trader <em>vaults</em></h1>
-      <p class="entry-description">Follow a trader through a USDC-backed Pairform vault on HyperEVM testnet.</p>
+      <p class="entry-description">Follow a trader through a USDC-backed Imprint vault on HyperEVM testnet.</p>
       <button class="connect-wallet" id="connect-wallet" type="button" aria-describedby="wallet-status">
         <img src="metamask-fox.svg" alt="MetaMask" width="30" height="30"><span id="connect-label">Connect wallet</span>
       </button>
@@ -44,7 +44,7 @@
   <div id="dashboard" hidden>
   <a class="skip" href="#content">Skip to content</a>
   <aside id="desktop-rail" class="rail">
-    <a class="brand" href="#overview" aria-label="Pairform overview"><img src="mark.svg?v=pairform" width="36" height="36" alt="">Pairform</a>
+    <a class="brand" href="#overview" aria-label="Imprint overview"><img src="imprint-logo.png" width="36" height="36" alt="">Imprint</a>
     <nav aria-label="Workspace" id="rail-nav">
       <span class="rail-label">Workspace</span>
       <a href="#overview" data-nav="overview"><i data-icon="overview"></i>Overview</a>
@@ -52,7 +52,7 @@
       <a href="#vtokens" data-nav="vtokens"><i data-icon="token"></i>Vault tokens</a>
       <a href="#markets" data-nav="markets"><i data-icon="bars"></i>Markets</a>
       <a href="#chain" data-nav="chain"><i data-icon="activity"></i>Chain activity</a>
-      <a href="#project-token" data-nav="project-token"><i data-icon="token"></i>Pairform token</a>
+      <a href="#project-token" data-nav="project-token"><i data-icon="token"></i>Project token</a>
       <span class="rail-label">Research</span>
       <a href="#compare" data-nav="compare"><i data-icon="compare"></i>Compare</a>
       <a href="#watchlist" data-nav="watchlist"><i data-icon="bookmark"></i>Watchlist<span id="nav-count"></span></a>
@@ -120,7 +120,7 @@
       </section>
     </section>
     <section id="project-token-view" class="panel project-token-panel" aria-labelledby="project-launch-state" hidden>
-      <img src="mark.svg" width="52" height="52" alt="">
+      <img src="imprint-logo.png" width="52" height="52" alt="">
       <div><span class="chain-name">Montra · Elysium mainnet</span>
         <h2 id="project-launch-state" aria-live="polite">Checking launch status…</h2>
         <p id="project-launch-note"></p>
@@ -143,7 +143,7 @@
         </div>
       </div>
       <p id="tokenized-status" class="feed-meta" role="status"></p>
-      <div class="table-scroll"><table><thead><tr><th>Trader wallet</th><th>Pairform token</th><th>Network</th><th>Contract</th></tr></thead><tbody id="tokenized-rows"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Trader wallet</th><th>Reference token</th><th>Network</th><th>Contract</th></tr></thead><tbody id="tokenized-rows"></tbody></table></div>
       <div id="tokenized-empty" class="empty" hidden></div>
       <div class="table-foot"><span id="tokenized-count"></span><div><button id="tokenized-back" class="outline" type="button" hidden>Previous</button> <button id="tokenized-next" class="outline" type="button" hidden>Next</button></div></div>
     </section>
@@ -232,7 +232,7 @@
       </div>
       <div class="studio-grid"><form class="panel studio-form" id="token-form">
         <div class="panel-title"><i data-icon="token"></i><h2>Trader-linked token</h2></div>
-        <div class="field-pair"><label>Token name<input id="token-name" maxlength="48" value="Pairform Research" required></label><label>Symbol<input id="token-symbol" maxlength="8" pattern="[A-Z][A-Z0-9]{0,7}" value="PAIR" required></label></div>
+        <div class="field-pair"><label>Token name<input id="token-name" maxlength="48" value="Imprint Research" required></label><label>Symbol<input id="token-symbol" maxlength="8" pattern="[A-Z][A-Z0-9]{0,7}" value="RSCH" required></label></div>
         <label>Fixed supply<input id="token-supply" inputmode="numeric" pattern="[1-9][0-9]{0,12}" value="1000000" required></label>
         <label>Trader wallet <small>Public address recorded in the contract</small><input id="token-reference" required placeholder="0x…" autocomplete="off" spellcheck="false"></label>
         <p class="form-note">Your wallet receives the fixed supply. The trader address identifies the profile. Holding this token gives no claim on the trader’s funds or profits.</p>
@@ -240,7 +240,7 @@
       </form>
       <form class="panel studio-form" id="launch-form" hidden>
         <h2>Launch a tested token</h2>
-        <p class="form-note">Use the deployment transaction from a successful Pairform test with this wallet. The mainnet contract starts with the same fixed supply and token settings.</p>
+        <p class="form-note">Use the deployment transaction from a successful testnet deployment with this wallet. The mainnet contract starts with the same fixed supply and token settings.</p>
         <label>Testnet deployment transaction<input id="source-hash" placeholder="0x…" autocomplete="off" spellcheck="false" pattern="0x[0-9a-fA-F]{64}" maxlength="66" required></label>
         <p class="form-note">You can also select a confirmed test from <a class="inline-link" href="#issuances">My tokens</a>.</p>
         <button class="tokenize-cta" id="launch-review" type="submit">Verify test and review launch</button>
@@ -259,12 +259,12 @@
       <div class="table-scroll"><table><thead><tr><th class="rank-col">#</th><th>Trader wallet</th><th class="number">Equity</th><th class="number">30D P&amp;L</th><th class="number">30D volume</th><th class="trend-col">30D trend</th><th class="save-col"><span class="sr">Watchlist</span></th></tr></thead><tbody id="trader-rows"></tbody></table></div>
       <div id="empty" class="empty" hidden></div><div class="table-foot"><span id="page-info"></span><div id="pagination"></div></div>
     </section>
-    <footer><span class="footer-brand"><img src="mark.svg?v=pairform" width="19" height="19" alt="">Pairform <b>/</b> Trader tokens</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
+    <footer><span class="footer-brand"><img src="imprint-logo.png" width="19" height="19" alt="">Imprint <b>/</b> Trader tokens</span><button class="text-button" id="method">Data &amp; methodology <i data-icon="info"></i></button></footer>
     <noscript>This dashboard needs JavaScript to display the bundled trader data.</noscript>
   </main>
   </div>
-  <dialog id="menu-dialog" aria-label="Workspace navigation"><div class="dialog-head"><span class="brand"><img src="mark.svg?v=pairform" width="29" height="29" alt="">Pairform</span><button id="close-menu" class="icon-btn" aria-label="Close navigation">×</button></div><div id="mobile-nav"></div></dialog>
-  <dialog id="search-dialog" aria-label="Search Pairform"><div class="palette-input"><i data-icon="search"></i><input id="workspace-query" type="search" placeholder="Search traders, markets, or pages" aria-label="Workspace search" autocomplete="off"><button class="icon-btn" id="close-search" aria-label="Close search">×</button></div><div id="workspace-results"></div></dialog>
+  <dialog id="menu-dialog" aria-label="Workspace navigation"><div class="dialog-head"><span class="brand"><img src="imprint-logo.png" width="29" height="29" alt="">Imprint</span><button id="close-menu" class="icon-btn" aria-label="Close navigation">×</button></div><div id="mobile-nav"></div></dialog>
+  <dialog id="search-dialog" aria-label="Search Imprint"><div class="palette-input"><i data-icon="search"></i><input id="workspace-query" type="search" placeholder="Search traders, markets, or pages" aria-label="Workspace search" autocomplete="off"><button class="icon-btn" id="close-search" aria-label="Close search">×</button></div><div id="workspace-results"></div></dialog>
   <dialog id="dialog"><div class="dialog-head"><span class="eyebrow" id="dialog-type"></span><button id="close" class="icon-btn" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-body"></div></dialog>
   <div id="notice" role="status" aria-live="polite"></div>
   </div>

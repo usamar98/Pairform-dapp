@@ -46,7 +46,7 @@
       const hasData = selected.every(chain => indexes[chain]?.through > api.starts[chain]);
       $("tokenized-empty").textContent = query.trim() && hasData ? "No matching traders or contracts in the indexed blocks." :
         running ? "Checking for confirmed trader-linked contracts…" :
-        hasData ? "No trader-linked Pairform contracts found through the blocks shown." : "Directory unavailable. Refresh to try again.";
+        hasData ? "No trader-linked reference contracts found through the blocks shown." : "Directory unavailable. Refresh to try again.";
       const contracts = matches.reduce((n,[,tokens]) => n + tokens.length, 0);
       $("tokenized-count").textContent = matches.length+" trader"+(matches.length===1?"":"s")+" · "+contracts+" contract"+(contracts===1?"":"s");
       $("tokenized-back").hidden = page === 1;

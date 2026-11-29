@@ -261,7 +261,7 @@
         if(key==="install"){
           if(await factoryReady())return refresh();
           if((await read("eth_getCode",[p.proxy,"latest"]))!==proxyCode)throw Error("Deployment proxy verification failed.");
-          to=p.proxy;data=p.installData;label="Deploy the shared Pairform testnet factory at "+p.factoryAddress;
+          to=p.proxy;data=p.installData;label="Deploy the shared testnet vault factory at "+p.factoryAddress;
         } else if(key==="create"){
           if(!selected || !(await factoryReady()))throw Error("Select a trader and initialize the factory first.");
           to=p.factoryAddress;abi=p.factory;fn="create";args=[selected,p.vaultCode];label="Create the trader vault for "+selected+". Your wallet will allocate its collateral.";

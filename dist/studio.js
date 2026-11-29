@@ -115,7 +115,7 @@
       const data=encoder.encode(token.name,token.symbol,token.supply,token.reference);
       if(data!==tx.input.toLowerCase())throw Error();
       return {token,data,owner,hash,contract:receipt.contractAddress};
-    }catch{throw Error("This testnet transaction does not deploy a supported Pairform token.");}
+    }catch{throw Error("This testnet transaction does not deploy a supported reference token.");}
   }
   async function sendReviewed(wallet,review,stillCurrent=()=>true) {
     const target=networkFor(review.chainId);

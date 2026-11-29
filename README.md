@@ -1,10 +1,10 @@
-# Pairform trader vaults
+# Imprint trader vaults
 
-Pairform lets holders pool test USDC in independently issued HyperEVM vaults. Each trader has one vault in the shared factory on chain 998. Deposits issue transferable shares and redemptions pay from the vault’s assets. The trader supplies a public trading signal and has no access to deposited funds. The app reads public chain state and serves from `dist/` without a database.
+Imprint lets holders pool test USDC in independently issued HyperEVM vaults. Each trader has one vault in the shared factory on chain 998. Deposits issue transferable shares and redemptions pay from the vault’s assets. The trader supplies a public trading signal and has no access to deposited funds. The app reads public chain state and serves from `dist/` without a database.
 
 ## Project token launch
 
-The separate **Pairform token** page at `/#project-token` tracks the project's Montra launch on Elysium mainnet (chain 99901). Its status is “Awaiting launch” until the operator publishes the confirmed market. The vault factory, collateral, shares and keeper use HyperEVM testnet (chain 998).
+The separate **Project token** page at `/#project-token` tracks the planned Pairform token launch on Montra on Elysium mainnet (chain 99901). Its status is “Awaiting launch” until the operator publishes the confirmed market. The vault factory, collateral, shares and keeper use HyperEVM testnet (chain 998).
 
 Open the [Montra launch form](https://montraxyz.com/launch) with the intended creator wallet. Use **Pairform** for the name, [the square PNG](dist/pairform-launch.png) for the image and `https://pairform-dapp.vercel.app/` for the website. The draft description reads “Pairform is a trader research and vault app. Its project token launches on Elysium. Its trader vaults use test USDC on HyperEVM testnet.” Choose the ticker, supply, quote asset, trading fee, fee recipients, anti-snipe settings and any first buy during the creator's review. Montra puts the supply into its public pool and fixes the metadata at launch. [Montra launch mechanics](https://montraxyz.com/docs/launching)
 
@@ -65,7 +65,7 @@ python -m http.server 8000 --directory dist
 
 ## Wallet connection
 
-Pairform discovers MetaMask through EIP-6963 or the injected provider. Account access opens the terminal. Refreshing the same tab checks current permission again. Exiting the session, revoking permission or disconnecting returns the visitor to the entry screen. The session marker contains no address.
+Imprint discovers MetaMask through EIP-6963 or the injected provider. Account access opens the terminal. Refreshing the same tab checks current permission again. Exiting the session, revoking permission or disconnecting returns the visitor to the entry screen. The session marker contains no address.
 
 The connection controls the interface of this static app. The bundled trader data is public. Serve the deployed site over HTTPS for use with the extension or the MetaMask mobile browser. The button uses the [official MetaMask fox](https://github.com/MetaMask/metamask-extension/blob/main/app/images/logo/metamask-fox.svg).
 
@@ -79,9 +79,9 @@ A scheduled GitHub Action reads the leaderboard twice an hour and publishes a co
 
 Overview reads the connected wallet’s default mainnet perpetuals account every 20 seconds while the page is visible. It shows account equity, withdrawable funds, exposure, margin used and unrealized P&L. Expand **Open positions** to inspect the individual longs and shorts. The account refreshes when the connected address changes. [Hyperliquid perpetuals API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals)
 
-The same wallet’s native HYPE balances appear below its positions. Pairform reads HyperEVM mainnet and testnet independently every minute while Overview is visible.
+The same wallet’s native HYPE balances appear below its positions. Imprint reads HyperEVM mainnet and testnet independently every minute while Overview is visible.
 
-The featured portfolio cards summarize 12 public wallets originally selected by monthly trading volume from positive-equity accounts on the Hyperliquid leaderboard. The directory opens with its last saved readings and checks each featured and saved portfolio on entry and every five minutes while visible. **Refresh data** starts an immediate check. The timestamp shows the oldest featured observation. When a wallet cannot be refreshed, Pairform keeps its last reading and marks it in the directory. [Hyperliquid leaderboard data](https://stats-data.hyperliquid.xyz/Mainnet/leaderboard) · [Portfolio API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint)
+The featured portfolio cards summarize 12 public wallets originally selected by monthly trading volume from positive-equity accounts on the Hyperliquid leaderboard. The directory opens with its last saved readings and checks each featured and saved portfolio on entry and every five minutes while visible. **Refresh data** starts an immediate check. The timestamp shows the oldest featured observation. When a wallet cannot be refreshed, Imprint keeps its last reading and marks it in the directory. [Hyperliquid leaderboard data](https://stats-data.hyperliquid.xyz/Mainnet/leaderboard) · [Portfolio API](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint)
 
 Select a featured wallet to chart its account equity over a day, week or month. The profile and comparison views calculate dollar P&L from the first and last cumulative trading-profit observations for each period. Deposits and withdrawals can change account equity independently of trading P&L.
 
@@ -97,13 +97,13 @@ The directory reads public ERC-20 mint logs from the original studio launch bloc
 
 The static app ships a verified snapshot. An hourly GitHub Actions job publishes a newer JSON checkpoint to the data-only `token-directory-cache` branch. The browser can continue from the bundled snapshot if the shared copy is unavailable. No database, wallet signature or production environment variable is needed to read the directory.
 
-Open **Reference token studio** and enter a trader wallet. These earlier fixed-supply tokens record an address as metadata and have no share of vault assets. Choose a name, symbol and fixed supply. Pairform checks the address against a public trader profile before showing the testnet review. Approve deployment in MetaMask on HyperEVM testnet (chain 998), using test HYPE for gas. The ERC-20 uses 18 decimals and has no post-deployment mint function.
+Open **Reference token studio** and enter a trader wallet. These earlier fixed-supply tokens record an address as metadata and have no share of vault assets. Choose a name, symbol and fixed supply. Imprint checks the address against a public trader profile before showing the testnet review. Approve deployment in MetaMask on HyperEVM testnet (chain 998), using test HYPE for gas. The ERC-20 uses 18 decimals and has no post-deployment mint function.
 
-Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste the testnet deployment transaction hash in **Reference token studio → Launch on mainnet**. The issuing wallet can use a hash from an earlier release or a different browser. Pairform reads the transaction and receipt from testnet, verifies the deploying account and Pairform contract template, and recovers the original constructor settings. Review the network, supply, recipient, and fee before approving the new contract on HyperEVM mainnet (chain 999) in MetaMask. Mainnet gas is paid in real HYPE. The new contract issues the original full supply to the deploying wallet. Testnet balances and transfers stay on testnet.
+Once the test confirms, select **Launch on mainnet** in **My tokens**, or paste the testnet deployment transaction hash in **Reference token studio → Launch on mainnet**. The issuing wallet can use a hash from an earlier release or a different browser. Imprint reads the transaction and receipt from testnet, verifies the deploying account and Pairform contract template, and recovers the original constructor settings. Review the network, supply, recipient, and fee before approving the new contract on HyperEVM mainnet (chain 999) in MetaMask. Mainnet gas is paid in real HYPE. The new contract issues the original full supply to the deploying wallet. Testnet balances and transfers stay on testnet.
 
 **My tokens** stores each submission in the issuing account’s history in this browser. It tracks receipts on the submission network and links mainnet launches to their test transactions. Entries created before network labels were introduced are treated as testnet deployments. Earlier confirmed tests without a linked wallet remain eligible for mainnet verification. **View trader profile** opens a linked wallet directly from the token history. [HyperEVM network details](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm)
 
-For each confirmed token in **My tokens**, Pairform reads the connected wallet’s ERC-20 balance from the deployment network and checks it every minute while the page is visible. Select **Add to MetaMask** and approve the network switch if prompted to see that balance in MetaMask. Importing a token is free.
+For each confirmed token in **My tokens**, Imprint reads the connected wallet’s ERC-20 balance from the deployment network and checks it every minute while the page is visible. Select **Add to MetaMask** and approve the network switch if prompted to see that balance in MetaMask. Importing a token is free.
 
 The contract source is in `contracts/PairformToken.sol`. To rebuild the bundled encoder and creation bytecode, run the following commands from the repository root.
 

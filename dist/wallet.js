@@ -56,7 +56,7 @@
     entry.hidden = false;
     help.hidden = true;
     status.textContent = message;
-    document.title = "Connect wallet · Pairform";
+    document.title = "Connect wallet · Imprint";
     window.dispatchEvent(new Event("pairform:close"));
     if (wasOpen) {
       window.scrollTo(0, 0);

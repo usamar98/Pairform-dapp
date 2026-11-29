@@ -381,7 +381,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
       "reference-contracts":["Reference contracts","Explore earlier fixed-supply tokens by trader."],
       markets:["Markets","Mark prices, trading activity and funding across Hyperliquid perpetuals."],
       chain:["Chain activity","Follow the latest observed HyperEVM mainnet blocks."],
-      "project-token":["Pairform token","Public launch status and official market for Pairform’s project token."],
+      "project-token":["Project token","Track the project token launch on Elysium mainnet."],
       terminal:["Terminal","Inspect vault backing, share performance and confirmed trades."],
       "legacy-studio":["Reference token studio","Issue a fixed-supply reference token. Vault shares are available in the Terminal."],
       issuances:["My tokens","Revisit the tokens you issued, their trader profiles and their on-chain deployments."],
@@ -390,7 +390,7 @@ window.addEventListener("pairform:open", function initializeDashboard(){
     };
     const [title,intro]=pageInfo[state.view];
     $("section-label").textContent=({markets:"Hyperliquid perpetuals",chain:"HyperEVM mainnet","project-token":"Elysium mainnet",terminal:"HyperEVM testnet","vtokens":"HyperEVM testnet","legacy-studio":"Reference tokens",issuances:"Token studio"})[state.view] || "Wallet research";
-    document.title=`${title} · Pairform`;
+    document.title=`${title} · Imprint`;
     $("page-title").textContent=title;$("page-intro").textContent=intro;
     portfolioStamp();
     $("overview").hidden=state.view!=="overview";
