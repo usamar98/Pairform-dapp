@@ -81,7 +81,7 @@ contract PairformVault is ERC20, ReentrancyGuard {
     event MirrorOrder(uint16 indexed market,bool buy,uint64 size,uint64 price,bool reduceOnly);
 
     constructor(address referenceTrader,address tradeOperator)
-        ERC20("Pairform Trader Vault", shareSymbol(referenceTrader)) {
+        ERC20("Imprint Trader Vault", shareSymbol(referenceTrader)) {
         require(block.chainid==998 && referenceTrader!=address(0) && tradeOperator!=address(0),InvalidVaultConfiguration());
         trader=referenceTrader; operator=tradeOperator;
     }

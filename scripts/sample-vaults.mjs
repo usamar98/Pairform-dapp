@@ -33,7 +33,8 @@ export async function sample(previous,rpc=request){
   if(await rpc("eth_chainId",[])!=="0x3e6")throw Error("Wrong network");
   const height=Number(BigInt(await rpc("eth_blockNumber",[])))-3;
   let state=previous||fresh();
-  if(state.factory!==p.factoryAddress || state.chain!==998)throw Error("Checkpoint belongs to a different factory");
+  if(state.chain!==998 || !p.isAddress(state.factory))throw Error("Invalid testnet factory checkpoint");
+  if(p.getAddress(state.factory)!==p.factoryAddress)state=fresh();
   if(state.hash && (await rpc("eth_getBlockByNumber",[hex(state.block),false]))?.hash!==state.hash)state=fresh();
   if(height<=state.block)return state;
   const block=await rpc("eth_getBlockByNumber",[hex(height),false]);

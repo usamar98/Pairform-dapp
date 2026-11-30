@@ -43,6 +43,7 @@ contract Probe {
    uint256 createGas=gasBefore-gasleft();
    require(f.vaultFor(trader)==address(v) && f.count()==1);
    require(v.trader()==trader && v.totalSupply()==0);
+   require(keccak256(bytes(v.name()))==keccak256(bytes("Imprint Trader Vault")));
    uint nav=v.totalAssets();
    (int64 equity,,)=v.margin(trader);
    bytes memory output=abi.encode(nav,equity,v.position(trader,asset),v.quoteDeposit(1000000),v.decimals(),createGas);
@@ -60,7 +61,7 @@ assert.equal(assets,0n);assert.equal(shares,10n**12n);assert.equal(decimals,12n)
 const callBytes=Buffer.from(p.factory.encodeFunctionData("create",[trader,p.vaultCode]).slice(2),"hex");
 const creationBound=createGas+BigInt(21000+callBytes.reduce((total,b)=>total+(b?16:4),0));
 assert.ok(creationBound<3000000n,`Trader vault creation exceeds small block limit: ${creationBound}`);
-console.log("Factory creation, trader registration, testnet margin/position reads and 1-USDC opening quote passed.",{trader,equity:String(equity),btcSize:String(position),vaultCreationGas:String(creationBound)});
+console.log("Verified the Imprint Trader Vault share name, factory creation, trader registration, testnet margin/position reads and 1-USDC opening quote.",{trader,equity:String(equity),btcSize:String(position),vaultCreationGas:String(creationBound)});
 const bridge=new Interface(["function enabledDestinationDexes(uint32) view returns(bool)"]);
 const enabled=await rpc("eth_call",[{to:"0x0B80659a4076E9E93C7DbE0f10675A16a3e5C206",data:bridge.encodeFunctionData("enabledDestinationDexes",[0])},"latest"]);
 assert.equal(bridge.decodeFunctionResult("enabledDestinationDexes",enabled)[0],true);

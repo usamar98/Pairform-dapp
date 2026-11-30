@@ -76,6 +76,7 @@ test("testnet factory registers one vault per active trader and refuses chain 99
   const t=await fixture();
   assert.equal(await t.call(t.factory,p.factory,"count"),1n);
   assert.equal(await t.call(t.factory,p.factory,"vaultFor",[trader]),t.vault);
+  assert.equal(await t.v("name"),"Imprint Trader Vault");
   await assert.rejects(t.call(t.factory,p.factory,"create",[trader,p.vaultCode]));
   await assert.rejects(t.call(t.factory,p.factory,"create",[ZeroAddress,p.vaultCode]));
   await assert.rejects(t.call(t.factory,p.factory,"create",[bob,"0x1234"]));

@@ -51,6 +51,12 @@ test("confirmed sampling accumulates deposits, reconciles transfers, excludes es
   assert.equal(data.holders,1);assert.equal(data.deposits,"10000000");assert.equal(data.points.length,2);assert.equal(data.points[1][1],null);
   net.advance();net.breakSupply();await assert.rejects(sample(structuredClone(next),net.rpc),/supply mismatch/);
 });
+test("a factory change starts a fresh testnet history",async()=>{
+  const net=provider();
+  const prior={chain:998,factory:address(501),block:anchor+100,vaults:{[address(502)]:{}}};
+  assert.deepEqual(await sample(prior,net.rpc),await sample(null,net.rpc));
+  await assert.rejects(sample({...prior,chain:999},net.rpc),/Invalid testnet/);
+});
 test("directory ranks lifetime deposits, treats unknown values separately and requires an observed 24-hour baseline",()=>{
   const day=86400000,now=2*day;
   assert.equal(market.change24([[day,1]],1.25,now),25);
